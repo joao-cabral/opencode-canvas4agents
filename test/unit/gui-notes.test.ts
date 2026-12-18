@@ -9,31 +9,143 @@ const { noteFor, HTML_LIMIT } = require('../../gui/notes.js') as {
 };
 
 describe('noteFor', () => {
-  it('turns a choice into a note naming the board and variation', () => {
-    const note = noteFor({ type: 'choose', board: 'hero-1', variant: 'bold' });
-    assert.equal(note?.title, 'Use variation bold');
-    assert.match(note?.text ?? '', /board hero-1.*"bold"/);
+  it('turns an artboard into a note naming it and its id', () => {
+    const note = noteFor({
+      type: 'artboard',
+      canvas: 'shop',
+      artboard: 'pricing-bold',
+      name: 'Pricing · Bold'
+    });
+    assert.equal(note?.title, 'Artboard Pricing · Bold');
+    assert.match(note?.text ?? '', /"Pricing · Bold" \(id pricing-bold\)/);
   });
 
-  it('turns a selected element into a note with its selector and capped HTML', () => {
+  it('turns a selected element into a note with its nodeId, selector and capped HTML', () => {
     const note = noteFor({
       type: 'element',
-      board: 'hero-1',
-      variant: 'bold',
+      artboard: 'home',
+      name: 'Home',
+      nodeId: '1.0.2',
+      tag: 'button',
       selector: 'main > button',
       html: 'x'.repeat(HTML_LIMIT + 10)
     });
-    assert.equal(note?.title, 'bold: main > button');
-    assert.ok((note?.text.length ?? 0) < HTML_LIMIT + 200);
+    assert.equal(note?.title, 'Home: main > button');
+    assert.match(note?.text ?? '', /nodeId "1\.0\.2" \(`main > button`\)/);
+    assert.ok((note?.text.length ?? 0) < HTML_LIMIT + 300);
   });
 
-  it('adds nothing for incomplete or unknown messages', () => {
+  it('turns a comment sent to the assistant into a note with its id and target', () => {
+    const note = noteFor({
+      type: 'comment',
+      artboard: 'home',
+      name: 'Home',
+      commentId: 'c1',
+      nodeId: '0',
+      tag: 'h1',
+      text: 'Fresh coffee',
+      message: 'Make it bigger'
+    });
+    assert.equal(note?.title, 'Comment on Home');
+    assert.match(note?.text ?? '', /Comment c1 .*<h1> .*"0" \("Fresh coffee"\):\n\nMake it bigger/s);
+  });
+
+  it('names the file of the artboard when the message has one', () => {
+    const note = noteFor({ type: 'artboard', file: 'Landing', artboard: 'landing:home', name: 'Home' });
+    assert.match(note?.text ?? '', /"Home" \(id landing:home\) in the file "Landing"/);
+  });
+
+  it('turns a kept proposal into a note naming it, its group and the deleted ones', () => {
+    const note = noteFor({
+      type: 'choice',
+      file: 'Landing',
+      artboard: 'landing:pricing-proposal-a',
+      name: 'Proposal A',
+      group: 'Pricing',
+      removed: ['Proposal B']
+    });
+    assert.equal(note?.title, 'Kept Proposal A');
+    assert.match(
+      note?.text ?? '',
+      /kept the proposal artboard "Proposal A" \(id landing:pricing-proposal-a\) in the file "Landing".*group "Pricing"; the other proposal \(Proposal B\) was deleted\. Continue from this one/s
+    );
+    assert.equal(noteFor({ type: 'choice', artboard: 'a', name: 'A' }), null);
+  });
+
+  it('turns a project component into a note with its variant, artboard and reference HTML', () => {
+    const note = noteFor({
+      type: 'component',
+      file: 'Components',
+      artboard: 'components:buttons',
+      name: 'Buttons',
+      component: 'Button',
+      variant: 'primary',
+      html: '<button data-component="Button">Go</button>'
+    });
+    assert.equal(note?.title, 'Component Button (primary)');
+    assert.match(
+      note?.text ?? '',
+      /component "Button", variant "primary", defined in artboard "Buttons" \(id components:buttons\) in the file "Components".*\n\n<button data-component="Button">Go<\/button>$/s
+    );
+    assert.equal(noteFor({ type: 'component', artboard: 'components:buttons' }), null);
+  });
+
+  it('turns a Design menu command into /impeccable <command> when Impeccable is installed', () => {
+    const message = { type: 'design', file: 'Main', artboard: 'main:home', name: 'Home', command: 'polish' };
+    const note = noteFor({ ...message, impeccable: true });
+    assert.equal(note?.title, 'Polish: Home');
+    assert.match(
+      note?.text ?? '',
+      /^\/impeccable polish on artboard "Home" \(id main:home\) in the file "Main".*impeccable skill.*canvas_apply/s
+    );
+    const plain = noteFor({ ...message, command: 'quieter', impeccable: false });
+    assert.equal(plain?.title, 'Quieter: Home');
+    assert.match(plain?.text ?? '', /^Make the design quieter: .* on artboard "Home"/);
+    assert.doesNotMatch(plain?.text ?? '', /impeccable/);
+    for (const command of ['critique', 'audit', 'bolder']) {
+      assert.ok(noteFor({ ...message, command }), command);
+    }
+    for (const command of ['constructor', 'toString', 'redesign', undefined]) {
+      assert.equal(noteFor({ ...message, command }), null, String(command));
+    }
+  });
+
+  it('turns the design-check badge into a fix request listing the findings', () => {
+    const note = noteFor({
+      type: 'design',
+      command: 'fix',
+      artboard: 'main:home',
+      name: 'Home',
+      findings: ['[warning] Low contrast text (low-contrast), line 4: 2.9:1', 7]
+    });
+    assert.equal(note?.title, 'Fix design check: Home');
+    assert.match(
+      note?.text ?? '',
+      /:\n\n- \[warning\] Low contrast text .*\n- 7\n\nRead it with canvas_read/
+    );
+    assert.match(
+      noteFor({ type: 'design', command: 'fix', artboard: 'a' })?.text ?? '',
+      /findings on .*\. Read it/
+    );
+  });
+
+  it('adds nothing for selection and files messages', () => {
+    assert.equal(
+      noteFor({ type: 'selection', project: 'p', artboard: 'a', name: 'A', tag: 'b', nodeId: '0' }),
+      null
+    );
+    assert.equal(noteFor({ type: 'files', project: 'p' }), null);
+  });
+
+  it('adds nothing for activity, incomplete or unknown messages', () => {
     for (const message of [
       null,
       'x',
-      { type: 'choose' },
-      { type: 'element', board: 'a', variant: 'b' },
-      { type: 'ping' }
+      { type: 'activity' },
+      { type: 'artboard' },
+      { type: 'element', artboard: 'a' },
+      { type: 'comment', artboard: 'a' },
+      { type: 'choose', board: 'b', variant: 'v' }
     ]) {
       assert.equal(noteFor(message), null);
     }

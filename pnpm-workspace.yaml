@@ -7,3 +7,7 @@ minimumReleaseAgeExclude:
   - "@opencode/*"
   - "@canvas4agents/*"
   - canvas4agents
+
+# OpenCode loads the plugin from this folder and does not resolve the dependencies of a
+# symlinked package from its real path, so keep node_modules flat, as npm installs it for users.
+nodeLinker: hoisted

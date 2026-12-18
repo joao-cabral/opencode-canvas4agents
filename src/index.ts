@@ -1,39 +1,25 @@
 import { Plugin } from '@opencode/plugin';
+import { loadSkill, type SkillFile } from './design/skills.js';
+import { CREATE_TOOL } from './drafts.js';
 import { isUntested, TESTED_UP_TO } from './host/compat.js';
-import { DIRECTORIES_KEY, PLUGIN_ID } from './host/server.js';
+import { ABORTED, DIRECTORIES_KEY, DRAFT_EVENTS, PLUGIN_ID, SKILL_ID, TURN_EVENTS } from './host/server.js';
+import { liveFile } from './live.js';
 import { parseOptions } from './options.js';
-import { Canvas } from './rpc.js';
-import { runtime, startStudio, studioUrl } from './studio.js';
+import { CHANGED_DELAY_MS, canvasIndex, changes } from './overview.js';
+import { Canvas as CanvasRpc } from './rpc.js';
+import {
+  activityOf,
+  canvasFor,
+  designOf,
+  draftsOf,
+  runtime,
+  SKILL_FILE,
+  startStudio,
+  studioUrl
+} from './studio.js';
+import { addTools } from './tools.js';
 
-const TOOL_DESCRIPTION = [
-  'Create a board of 2 to 4 HTML variations of a page or component, shown side by side in the',
-  'canvas4agents studio so the user can compare them, select elements and pick one.',
-  'Each variation is a complete, self-contained HTML document (inline CSS, no external files).',
-  "After calling it, stop and wait: the user's choice or selected elements arrive in their next message."
-].join(' ');
-
-const TOOL_INPUT = {
-  type: 'object',
-  properties: {
-    title: { type: 'string', description: 'Short board title' },
-    variants: {
-      type: 'array',
-      minItems: 1,
-      maxItems: 4,
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: 'Short variation name, such as minimal or bold' },
-          html: { type: 'string', description: 'Full HTML document' }
-        },
-        required: ['name', 'html'],
-        additionalProperties: false
-      }
-    }
-  },
-  required: ['title', 'variants'],
-  additionalProperties: false
-} as const;
+type SessionID = Parameters<Plugin.Context['session']['interrupt']>[0]['sessionID'];
 
 export default Plugin.define({
   id: PLUGIN_ID,
@@ -46,59 +32,188 @@ export default Plugin.define({
     }
 
     const state = runtime(options.designs);
+    designOf(state).configure(options.designCheck, log);
     await startStudio(state, log);
+    const canvas = state.canvases.open(ctx.location.directory);
 
-    const rpc = await ctx.rpc.register(Canvas, {
-      status: async () => ({
-        url: studioUrl(state),
-        hubPort: state.hub?.port ?? 0,
-        boards: state.store.size
-      }),
+    const rpc = await ctx.rpc.register(CanvasRpc, {
+      status: async (input) => {
+        const { directory } = (input ?? {}) as { directory?: string };
+        const shown = await canvasFor(state, directory, canvas);
+        const file = shown.file(shown.defaultSlug());
+        await file?.sync();
+        return {
+          key: shown.key,
+          url: studioUrl(state, shown.key),
+          hubPort: state.hub?.port ?? 0,
+          artboards: file?.list().length ?? 0
+        };
+      },
+      index: async (input) => {
+        const { directory } = (input ?? {}) as { directory?: string };
+        const shown = await canvasFor(state, directory, canvas);
+        const live = await liveFile(state.hub, shown);
+        return canvasIndex(shown, {
+          ...(live ? { shown: live.slug } : {}),
+          busy: activityOf(state).status(shown.key).busy
+        });
+      },
       take: async () => ({ messages: state.inbox.splice(0) })
     });
 
-    const tools = await ctx.tool.transform((editor) => {
-      editor.add({
-        name: 'canvas_create_board',
-        description: TOOL_DESCRIPTION,
-        input: TOOL_INPUT,
-        execute: async (input) => {
-          const { title, variants } = input as {
-            title: string;
-            variants: { name: string; html: string }[];
-          };
-          const board = await state.store.create(ctx.location.directory, title, variants);
-          await remember(ctx.location.directory);
-          const url = studioUrl(state, board.id);
-          await rpc.events.emit('board', { id: board.id, title, url });
-          return {
-            content: [
-              `Board "${title}" (${board.id}) with ${board.variants.length} variations: ${board.variants.join(', ')}.`,
-              `Files: ${options.designs}/${board.id}/<variation>.html.`,
-              `The user sees it in the canvas4agents studio (${url}). Wait for their choice.`
-            ].join(' ')
-          };
-        }
-      });
-    });
-
-    /** Adds `directory` to the folders whose boards every load lists. */
-    async function remember(directory: string): Promise<string[]> {
+    /** Adds this folder to the ones whose canvases every load lists. */
+    async function remember(): Promise<string[]> {
       const stored = ((await ctx.storage.get(DIRECTORIES_KEY)) as string[] | undefined) ?? [];
-      if (stored.includes(directory)) return stored;
-      const next = [...stored, directory];
+      if (stored.includes(canvas.directory)) return stored;
+      const next = [...stored, canvas.directory];
       await ctx.storage.set(DIRECTORIES_KEY, next);
       return next;
     }
 
-    const directories = (await state.store.has(ctx.location.directory))
-      ? await remember(ctx.location.directory)
+    const tools = await ctx.tool.transform((editor) => {
+      addTools(editor, {
+        state,
+        project: canvas,
+        options,
+        remember: async () => {
+          await remember();
+        },
+        open: async (file, artboards = []) => {
+          await rpc.events.emit('canvas', {
+            key: canvas.key,
+            name: canvas.name,
+            url: studioUrl(state, canvas.key, file.slug),
+            artboards: artboards.map((artboard) => artboard.id)
+          });
+        }
+      });
+    });
+
+    // The design skill: when to read DESIGN.md, and how Craft and Impeccable map to the canvas.
+    const skill = await loadSkill(SKILL_FILE).catch((error: unknown) => {
+      log(`skill not loaded: ${String(error)}`);
+      return undefined;
+    });
+    const skills = skill
+      ? await addSkill(ctx, skill).catch((error: unknown) => {
+          log(`skill not added: ${String(error)}`);
+          return undefined;
+        })
+      : undefined;
+
+    // The Studio shows when an agent turn that used this canvas runs, and can stop it, and draws
+    // the artboards of a canvas_create call while the model writes them (drafts.ts).
+    const activity = activityOf(state);
+    const drafts = draftsOf(state);
+    /** This instance, as the owner of the calls whose start it saw first. */
+    const owner = Symbol(ctx.location.directory);
+    const unstop = activity.setStopper(canvas.key, async (sessionID) => {
+      const result = await ctx.session.interrupt({ sessionID: sessionID as SessionID });
+      return result.interrupted;
+    });
+    // The window's index of this canvas (mentions, the pill above the chat) follows what the agent
+    // does here: an artboard written, a turn that used the canvas started or ended.
+    let changing: ReturnType<typeof setTimeout> | undefined;
+    const offChanged = activity.subscribe(canvas.key, (message) => {
+      if (!changes(message) || changing) return;
+      changing = setTimeout(() => {
+        changing = undefined;
+        void rpc.events
+          .emit('changed', { key: canvas.key, busy: activity.status(canvas.key).busy })
+          .catch(() => {});
+      }, CHANGED_DELAY_MS);
+    });
+    const turns = new AbortController();
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({
+          types: [...TURN_EVENTS, ...DRAFT_EVENTS],
+          signal: turns.signal
+        })) {
+          switch (event.type) {
+            case 'session.execution.started':
+              activity.execution(event.data.sessionID, true);
+              break;
+            case 'session.execution.succeeded':
+            case 'session.execution.failed':
+            case 'session.execution.interrupted':
+              activity.execution(event.data.sessionID, false);
+              drafts.turnEnded(event.data.sessionID, event.type === 'session.execution.interrupted');
+              break;
+            case 'session.tool.input.started': {
+              if (event.data.name !== CREATE_TOOL) break;
+              const directory = event.location?.directory ?? ctx.location.directory;
+              const target = state.canvases.open(directory);
+              const call = { call: event.data.id, canvas: target.key, sessionID: event.data.sessionID };
+              if (!drafts.start(owner, call)) break;
+              activity.touch(target.key, event.data.sessionID);
+              // The window opens the Studio on the canvas now, not once the page is written.
+              if (target === canvas) {
+                void rpc.events
+                  .emit('canvas', {
+                    key: canvas.key,
+                    name: canvas.name,
+                    url: studioUrl(state, canvas.key),
+                    artboards: []
+                  })
+                  .catch(() => {});
+              }
+              break;
+            }
+            case 'session.tool.input.delta':
+              drafts.append(owner, event.data.id, event.data.delta);
+              break;
+            case 'session.tool.input.ended':
+              drafts.ended(owner, event.data.id, event.data.text);
+              break;
+            case 'session.tool.called':
+              drafts.called(owner, event.data.id);
+              break;
+            case 'session.tool.success':
+              drafts.succeeded(event.data.id);
+              break;
+            case 'session.tool.failed':
+              drafts.failed(event.data.id, event.data.error.type === ABORTED ? 'interrupted' : 'failed');
+              break;
+          }
+        }
+      } catch (error) {
+        if (!turns.signal.aborted) log(`turn events stopped: ${String(error)}`);
+      }
+    })();
+
+    const directories = (await canvas.exists())
+      ? await remember()
       : (((await ctx.storage.get(DIRECTORIES_KEY)) as string[] | undefined) ?? []);
-    for (const directory of directories) await state.store.load(directory);
+    // Folders whose artboards were all deleted are forgotten.
+    const kept: string[] = [];
+    for (const directory of directories) {
+      if (await state.canvases.open(directory).exists()) kept.push(directory);
+    }
+    if (kept.length !== directories.length) await ctx.storage.set(DIRECTORIES_KEY, kept);
 
     return async () => {
+      turns.abort();
+      unstop();
+      offChanged();
+      clearTimeout(changing);
       await tools.dispose();
+      await skills?.dispose();
       await rpc.dispose();
     };
   }
 });
+
+/** Adds the shipped skill unless OpenCode already found one with its id in a skills folder. */
+function addSkill(ctx: Plugin.Context, skill: SkillFile) {
+  return ctx.skill.transform((editor) => {
+    if (editor.get(SKILL_ID)) return;
+    editor.add({
+      id: SKILL_ID,
+      name: skill.name,
+      description: skill.description,
+      path: skill.path,
+      content: skill.content
+    } as Parameters<typeof editor.add>[0]);
+  });
+}

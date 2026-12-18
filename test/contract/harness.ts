@@ -13,6 +13,8 @@ export const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export interface Host {
   readonly url: string;
   readonly project: string;
+  /** The `authorization` header the server expects (basic auth with its password). */
+  readonly authorization: string;
   /** Sends a request with the server's basic auth and returns status and parsed JSON (or text). */
   // biome-ignore lint/suspicious/noExplicitAny: tests assert on the host's JSON as it comes.
   request(method: string, pathname: string, body?: unknown): Promise<{ status: number; json: any }>;
@@ -22,15 +24,15 @@ export interface Host {
 /**
  * Starts `opencode serve` on a free loopback port with its own config, data, state and cache
  * folders, so nothing of the user's OpenCode is read or written. The project folder's config
- * loads this package as a plugin.
+ * loads this package as a plugin, plus `config` (such as a model provider).
  */
-export async function startHost(): Promise<Host> {
+export async function startHost(config: Record<string, unknown> = {}): Promise<Host> {
   const root = await mkdtemp(path.join(tmpdir(), 'c4a contract-'));
   const project = path.join(root, 'project');
   await mkdir(path.join(project, '.opencode'), { recursive: true });
   await writeFile(
     path.join(project, '.opencode', 'opencode.json'),
-    JSON.stringify({ $schema: 'https://opencode.ai/config.json', plugins: [PACKAGE_ROOT] })
+    JSON.stringify({ $schema: 'https://opencode.ai/config.json', plugins: [PACKAGE_ROOT], ...config })
   );
 
   const child = spawn(OPENCODE_BIN, ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
@@ -51,6 +53,7 @@ export async function startHost(): Promise<Host> {
   return {
     url,
     project,
+    authorization: auth,
     async request(method, pathname, body) {
       const init: RequestInit = {
         method,

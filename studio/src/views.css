@@ -1,0 +1,276 @@
+/* The view switch (artboard-switcher.tsx, page-view.tsx). The pill uses the canvas toolbar's own
+   classes (c4a-toolbar, c4a-tool) so it matches the zoom pill at the top right. */
+
+.studio-view-pill {
+  /* 36 px tall, centered on the 42 px zoom pill at top: 12px. */
+  top: 15px;
+  left: 12px;
+  z-index: 16;
+  height: 36px;
+  padding: 3px;
+}
+
+.studio-view-pill .c4a-tool {
+  min-width: 28px;
+  height: 28px;
+}
+
+.studio-switcher-trigger {
+  gap: 4px;
+  max-width: 260px;
+  color: var(--c4a-fg);
+}
+
+.studio-view-pill .studio-switcher-trigger {
+  padding: 0 8px 0 10px;
+}
+
+.studio-switcher-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-view-toggle {
+  display: flex;
+  gap: 2px;
+}
+
+.studio-switcher-menu {
+  min-width: 240px;
+  max-width: 360px;
+}
+
+.studio-switcher-row {
+  position: relative;
+}
+
+.studio-switcher-row .c4a-menu-item {
+  padding-right: 36px;
+}
+
+.studio-switcher-row .c4a-menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-switcher-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.studio-switcher-row:hover .studio-switcher-more,
+.studio-switcher-row:focus-within .studio-switcher-more,
+.studio-switcher-row[data-open="true"] .studio-switcher-more {
+  opacity: 1;
+}
+
+.studio-dialog {
+  width: 280px;
+  padding: 12px;
+}
+
+.studio-dialog > form,
+.studio-dialog > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-dialog-text {
+  margin: 0;
+  color: var(--c4a-fg-muted);
+  font-size: 12px;
+}
+
+.studio-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.studio-button-danger,
+.studio-button-danger:hover {
+  background: var(--c4a-danger);
+  color: #fff;
+}
+
+/* Page mode: the header sits over the top of the panel and the canvas starts below it. */
+.studio-main[data-view="page"] {
+  padding-top: 48px;
+}
+
+.studio-main[data-view="page"] .c4a-artboard-header {
+  visibility: hidden;
+}
+
+.studio-page-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--studio-border);
+  background: var(--studio-bg);
+  white-space: nowrap;
+}
+
+.studio-page-back {
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.studio-kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--c4a-border);
+  border-radius: 4px;
+  color: var(--c4a-fg-subtle);
+  font: 11px / 1.3 var(--c4a-font);
+}
+
+.studio-page-switcher {
+  max-width: 320px;
+  font-size: 13px;
+}
+
+.studio-page-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--c4a-border);
+}
+
+.studio-page-header .studio-action {
+  height: 28px;
+}
+
+.studio-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--c4a-radius);
+  background: var(--c4a-surface-sunken);
+}
+
+.studio-segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--c4a-radius-sm);
+  background: none;
+  color: var(--c4a-fg-muted);
+  cursor: pointer;
+}
+
+.studio-segmented button:hover {
+  color: var(--c4a-fg);
+}
+
+.studio-segmented button[aria-pressed="true"] {
+  background: var(--studio-control);
+  color: var(--c4a-fg);
+}
+
+/* The file switcher (artboard-switcher.tsx, noun "file"): the project's canvas files. */
+.studio-switcher-trigger[data-noun="file"] {
+  max-width: 180px;
+}
+
+.studio-switcher-trigger[data-noun="file"] .studio-switcher-name {
+  font-weight: 600;
+}
+
+/* The Design menu and the design-check badge of an artboard (design-menu.tsx). */
+.studio-design-menu {
+  width: 248px;
+}
+
+.studio-design-menu .c4a-menu-item {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.studio-design-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+
+.studio-design-hint {
+  color: var(--c4a-fg-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.studio-design-note {
+  margin: 4px 0 0;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--c4a-border);
+  color: var(--c4a-fg-muted);
+  font-size: 11px;
+}
+
+.studio-findings {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: color-mix(in srgb, #f59e0b 55%, transparent);
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-findings-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* "Keep this" on a proposal, and its confirmation (keep-proposal.tsx). */
+.studio-action[data-keep] {
+  border-color: color-mix(in srgb, var(--c4a-accent, #2563eb) 60%, transparent);
+}
+
+.studio-keep-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.studio-keep-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  padding: 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  background: var(--studio-surface);
+  color: var(--c4a-fg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+.studio-keep-dialog p {
+  margin: 0;
+}

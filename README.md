@@ -1,10 +1,10 @@
 # opencode-canvas4agents
 
-Design with your agent in OpenCode. The agent proposes pages and components as HTML variations side by side in a studio panel, you compare them, select elements to send back as context, and pick the one to keep.
+Design with your agent in OpenCode. Every page and component the agent creates becomes an artboard on an editable canvas in a Studio panel. You select, edit and comment on the artboards by hand, the agent sees and edits the same canvas live, and neither overwrites the other's changes.
 
 Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents).
 
-> Early preview. It needs OpenCode 2.6.3 or newer, and the studio panel uses OpenCode Desktop's experimental GUI plugin API.
+> Early preview. It needs OpenCode 2.6.4 or newer, and the Studio panel uses OpenCode Desktop's experimental GUI plugin API.
 
 ## Install
 
@@ -16,16 +16,95 @@ Add the plugin to your global OpenCode config, `~/.config/opencode/opencode.json
 }
 ```
 
-OpenCode Desktop asks you to enable the plugin and lists what it needs: embedded web views (for the studio) and calls to its own server part.
+OpenCode Desktop asks you to enable the plugin and lists what it needs: embedded web views (for the Studio) and calls to its own server part (server RPC). It asks no write access to the server.
 
 ## Use
 
-1. Ask the agent for variations, such as "give me three takes on a pricing card".
-2. The agent calls `canvas_create_board`, and the Studio panel opens with the variations side by side.
-3. Turn on **Select element** and click parts of a variation. A click adds a note to your message with the element's selector and HTML. One element at a time: clicking another replaces the note.
-4. Press **Use this** on the variation you want, and send your message. The agent continues from it.
+1. Ask the agent for a page or a component, such as "design a pricing page", or for variations: "give me three takes on a pricing card". For a new screen or a big visual change the agent makes two proposals, "Proposal A" and "Proposal B" (see [Proposals](#proposals)).
+2. The Studio panel opens on the project's canvas. Variations sit next to each other as one group.
+3. Edit any artboard by hand: click to select, double-click to edit text, drag the handles around the selection to resize, use the properties and layers panel, comment on elements, preview, export. A color's swatch opens a picker with the page's own colors, a palette and a hex field (a hex without "#" works too). Pan with the wheel or Space; zoom with a pinch, Ctrl/Cmd + wheel, Cmd/Ctrl + = and -, Cmd/Ctrl + 0 (100%), Shift + 1 (fit), or the zoom menu at the top right. Undo and redo (Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z) are at the top right, next to the agent's status; they act on the selected artboard. Hover any button for a tooltip with its shortcut.
+4. Delete the artboards you do not want (**Delete** in the artboard's header, twice to confirm).
+5. Tell the agent what to change. To point at something, select it and press **Chat** in the element's bar: the element is added to your message as a note. An artboard's **Chat** button (in its header, or in the page view's header) adds the whole artboard. Nothing is sent until you press one. One element at a time: a new one replaces the note. A comment's **Send to Agent** adds the comment to your message.
 
-The command **canvas4agents: Open studio** opens the panel at any time. Boards are saved as HTML files in `.opencode/designs/` in your project.
+From the chat itself:
+
+- Type `@` to mention the canvas: the selected element (`Selection: <button> in Pricing`), the artboards of every canvas file (the open file first) and the project components show under **Canvas**, next to files and the rest. `@canvas:` keeps only those. Picking one inserts its name and adds the same note the **Chat** button would.
+- A pill above the chat, such as "Canvas · Main · 1 selected", shows the file the Studio has open and whether something is selected, or "Agent working" while the agent works. Click it to open the Studio. It shows only in folders that have artboards.
+- **Add canvas context** in the composer's add menu adds the selected element, or, with nothing selected, lets you pick an artboard or a component from a list.
+- **Open canvas** in a session's menu in the session list opens that session with the Studio on its folder's canvas.
+
+When you send a message in a folder the Studio shows, the Studio shows the agent working at once, before the agent touches the canvas.
+
+While the agent works on the canvas, a soft glow runs along its edges and a pill above the toolbar says what it is doing, with a **Stop** button that stops the agent's turn. The agent's cursor glides to the element each tool call works on, clicks when an edit lands, and places the artboards it creates. When the element is off-screen and you have not moved the canvas for a moment, the canvas follows it. With reduced motion, the cursor jumps instead of gliding and nothing breathes.
+
+When the agent starts writing a new page, the panel opens and a placeholder appears right away where the artboard will land, after the last one (in place of the empty canvas's hint), with the agent's cursor on it: "Creating a new artboard", then "Creating Pricing" once the name is known. Variations get one placeholder each. The placeholder turns into the real artboard in the same spot, or goes away with a short note if the agent stopped or the call failed. While the input streams, a placeholder also shows a read-only preview of the HTML written so far when OpenCode sends the input as it is written; OpenCode 2.6.4 sends it only once it is complete, so there you see the placeholder until then. In page view only the pill says what is being created.
+
+### Canvas files
+
+A project can hold several canvas files, such as "Landing", "Dashboard" and "Onboarding", each with its own artboards and comments. The file switcher at the top left (the file's name and ⌄, left of the artboard switcher) lists them and has **New file**, and per file **Duplicate**, **Rename** and **Delete** (with a confirmation; the last file cannot be deleted). The Studio remembers the file you had open in each folder, and the agent works in that file unless you name another ("put the onboarding screens in a new Onboarding file"). When the agent works in another file, the Studio goes there as it creates artboards or needs the Studio (capture, comment replies), and otherwise shows "The agent is working in Onboarding" with a button to open it.
+
+### Proposals
+
+When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back (while the panel's server runs). Set the `proposals` option to `1` for a single design unless you ask for options.
+
+### Project components
+
+Your project's own components can live on the canvas too, in a canvas file named **Components**: ask the agent to "build the Components file from our code". It reads your tokens (CSS variables, Tailwind theme) and components and draws each one with its variants and states, every one marked with `data-component="Button"` (a name starting with an uppercase letter) and `data-variant="primary"`. You can edit them there or add your own by hand: any element marked that way on the Components file counts.
+
+The agent then reuses them: it lists them with `canvas_components` before designing, copies their HTML, and adds new ones to the Components file when something new is needed. When it creates or changes an artboard with something that looks like a project component without reusing it (such as a styled `<button>` when the project has a Button), its tool result warns it. The Insert panel has them in a **Project** group at the top. The canvas inserts at most 4000 characters at a time, so a larger component shows as "too large" there; copy it from the Components file instead.
+
+### Design brief, design skills and the design check
+
+The agent follows your project's design brief: `DESIGN.md` at the project root (the design system: tokens, colors, type, components, rules) and `PRODUCT.md` (the product and its users). `canvas_design_context` gives it a short summary of both. Without a `DESIGN.md` it is told not to invent a style and to suggest setting one up first, or to ask you for the brand.
+
+Two third-party agent skills work well with the canvas. They are optional and not bundled; install them yourself if you want them:
+
+- [Craft](https://github.com/diego3g/craft) (MIT): a design workflow (brief, states, options, self-check) that writes `DESIGN.md` with its `craft-setup` skill.
+- [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0): design commands (polish, critique, audit, bolder, quieter and more) and a detector of UI anti-patterns.
+
+The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with nothing to install: it tells the agent to read the brief, maps Craft's steps to the canvas tools (an adapter for Craft, since Craft's own adapters target other design tools) and says how to run Impeccable's commands on an artboard. To use it outside this plugin, copy `skills/canvas4agents-design` from the package into a skills folder, such as `~/.agents/skills/`.
+
+**Design menu.** Each artboard's header (and the page view's) has **Design**: Polish, Critique, Audit, Bolder or Quieter adds a note to your message asking the agent for that pass on the artboard, as `/impeccable <command>` when Impeccable is installed and as a plain request otherwise.
+
+**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…) grouped by rule, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to ask the agent to fix them. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
+
+### Drafting with components
+
+Sketch a page yourself and hand it to the agent. The **Components** button (four shapes) at the end of the bottom toolbar, or the **I** key, opens the Insert panel: structure (section, box, row, column, grids, spacer), text, form fields and buttons, content (card, image, avatar, icon, badge, table, item list, video), page blocks (navbar, hero, features, pricing, testimonials, FAQ, call to action, footer) and free shapes (rectangle, circle, line, arrow, sticky note). The chips under the search show one section at a time (All, Project, Structure, Text, Form, Content, Page blocks, Shapes; arrow keys move between them), and the search works within the section. The search is not focused when the panel opens, so canvas keys keep working; click it, press **/**, or just start typing to search. Esc closes the panel. Click a component and click where it goes on an artboard (Shift + click places more, Esc cancels), or drag it there. The toolbar keeps the most used: text, button, image and section.
+
+Components take the artboard's font and text color, and its `--primary` or `--accent` color when the page has one, so they read on light and dark pages. Shapes sit in the flow; Alt + drag moves one freely. Each component is marked with a lowercase `data-component` (`hero`, `pricing`, `sticky-note`…), unlike project components, so the agent reads your draft as a wireframe to build on: ask it to "design this draft", and write instructions on sticky notes.
+
+The agent reads the current version of an artboard before every change and changes only what you asked, so your hand edits stay. If you edited the artboard in between, its change is refused and it reads the artboard again.
+
+The command **canvas4agents: Open studio** opens the panel at any time. The panel opens the canvas by itself, even before there are artboards, and shows the canvas of the project of the session on screen: switching to a session or a draft of another folder switches the canvas (Home and Settings keep the canvas shown). An empty canvas has **New artboard** at the top left to start by hand. The zoom keys are also commands (**canvas4agents: Zoom in**, and so on) you can bind again in Settings > Shortcuts.
+
+OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - before the Studio sees the keys. The Studio undoes that zoom, so its toolbars keep their size, and zooms the canvas by the same step instead. That page zoom stops at 500% and 25%, so after about eight steps in one direction the keys stop zooming the canvas until you go the other way; the zoom menu always works.
+
+### Files
+
+Each project keeps its canvas files in `.opencode/designs/`:
+
+- `files.json`: the canvas files (names and order) and the one the Studio showed last.
+- `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order and widths) and `comments.json` (the comments).
+
+You can edit the files with any editor; the Studio picks up the change. A canvas made by an earlier version (artboards directly in `.opencode/designs/`, and boards of the `<board>/<variation>.html` layout) moves into the file "Main" the first time it is opened, with its groups, widths and comments; boards of the old layout show up as groups.
+
+### Agent tools
+
+| Tool                    | What it does                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations                                |
+| `canvas_list`           | Lists the canvas files and their artboards                                           |
+| `canvas_read`           | Returns an artboard's current HTML and version                                       |
+| `canvas_describe`       | Returns a short outline with element ids                                             |
+| `canvas_apply`          | Changes part of an artboard, at the version the agent read                           |
+| `canvas_capture`        | Returns an image of an artboard as the Studio renders it                             |
+| `canvas_comments`       | Lists the comments on the artboards                                                  |
+| `canvas_reply_comment`  | Replies to a comment                                                                 |
+| `canvas_components`     | Lists the project components of the Components file                                  |
+| `canvas_design_context` | Returns a summary of DESIGN.md and PRODUCT.md, and which design skills are installed |
+
+Every tool takes an optional `file` (a canvas file's name); `canvas_create` makes the file when it is new. Without it, a tool uses the file open in the Studio, else the one changed last. Artboard ids may name their file, as in `landing:home`. `canvas_capture` and `canvas_reply_comment` need the Studio panel; they open it (on the artboard's file) when it shows another.
 
 ## Options
 
@@ -34,20 +113,24 @@ The command **canvas4agents: Open studio** opens the panel at any time. Boards a
   "plugins": [
     {
       "package": "opencode-canvas4agents",
-      "options": { "designs": ".opencode/designs" }
+      "options": { "designs": ".opencode/designs", "proposals": 2, "designCheck": "auto" }
     }
   ]
 }
 ```
 
-| Option    | Default             | Description                                             |
-| --------- | ------------------- | ------------------------------------------------------- |
-| `designs` | `.opencode/designs` | Folder, relative to the project, where boards are saved |
+| Option        | Default             | Description                                                                                                                                |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `designs`     | `.opencode/designs` | Folder, relative to the project, where the canvas is saved                                                                                 |
+| `proposals`   | `2`                 | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                               |
+| `designCheck` | `"auto"`            | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
+
+An invalid option falls back to its default with a warning in the log.
 
 ## Planned
 
-- A richer studio with direct editing, built on `canvas4agents/react`.
-- Opening the studio in a browser from the terminal UI.
+- Drawing and handwriting on the canvas, which the agent turns into designs.
+- Opening the Studio in a browser from the terminal UI.
 
 ## License
 

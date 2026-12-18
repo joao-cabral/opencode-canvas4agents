@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/latest/schema.json",
   "files": {
-    "includes": ["**", "!pnpm-lock.yaml", "!dist", "!studio/index.html"]
+    "includes": ["**", "!pnpm-lock.yaml", "!dist", "!studio/dist", "!.opencode"]
   },
   "formatter": {
     "indentStyle": "space",

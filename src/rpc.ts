@@ -7,17 +7,86 @@ import { Rpc } from '@opencode/plugin/rpc';
 export const Canvas = Rpc.define({
   id: 'canvas4agents',
   methods: {
-    /** Where the studio and the live hub listen. */
+    /**
+     * Where the studio and the live hub listen, and the canvas to show: the one of `directory`
+     * (the folder of the session on screen), else the most recently changed canvas with
+     * artboards, else this Location's.
+     */
     status: {
-      input: { type: 'object', additionalProperties: false },
+      input: {
+        type: 'object',
+        properties: { directory: { type: 'string' } },
+        additionalProperties: false
+      },
       output: {
         type: 'object',
         properties: {
+          key: { type: 'string' },
           url: { type: 'string' },
           hubPort: { type: 'number' },
-          boards: { type: 'number' }
+          artboards: { type: 'number' }
         },
-        required: ['url', 'hubPort', 'boards'],
+        required: ['key', 'url', 'hubPort', 'artboards'],
+        additionalProperties: false
+      }
+    },
+    /**
+     * What the window lists of the canvas of `directory` (else the one `status` would show) for
+     * its `@` mentions, the pill above the chat and the artboard picker (src/overview.ts).
+     */
+    index: {
+      input: {
+        type: 'object',
+        properties: { directory: { type: 'string' } },
+        additionalProperties: false
+      },
+      output: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          name: { type: 'string' },
+          directory: { type: 'string' },
+          file: { type: 'string' },
+          files: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { slug: { type: 'string' }, name: { type: 'string' }, count: { type: 'number' } },
+              required: ['slug', 'name', 'count'],
+              additionalProperties: false
+            }
+          },
+          artboards: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                file: { type: 'string' },
+                group: { type: 'string' }
+              },
+              required: ['id', 'name', 'file'],
+              additionalProperties: false
+            }
+          },
+          components: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                variant: { type: 'string' },
+                artboard: { type: 'string' },
+                html: { type: 'string' }
+              },
+              required: ['name', 'variant', 'artboard', 'html'],
+              additionalProperties: false
+            }
+          },
+          busy: { type: 'boolean' }
+        },
+        required: ['key', 'name', 'directory', 'file', 'files', 'artboards', 'components', 'busy'],
         additionalProperties: false
       }
     },
@@ -33,16 +102,32 @@ export const Canvas = Rpc.define({
     }
   },
   events: {
-    /** A board was created; the window opens the studio on `url`. */
-    board: {
+    /**
+     * Artboards were created, or a tool needs the studio on a canvas: the window opens the studio
+     * on `url`.
+     */
+    canvas: {
       schema: {
         type: 'object',
         properties: {
-          id: { type: 'string' },
-          title: { type: 'string' },
-          url: { type: 'string' }
+          key: { type: 'string' },
+          name: { type: 'string' },
+          url: { type: 'string' },
+          artboards: { type: 'array', items: { type: 'string' } }
         },
-        required: ['id', 'title', 'url'],
+        required: ['key', 'name', 'url', 'artboards'],
+        additionalProperties: false
+      }
+    },
+    /**
+     * The canvas of this Location changed (the agent wrote, or a turn that used it started or
+     * ended): the window reads its `index` again.
+     */
+    changed: {
+      schema: {
+        type: 'object',
+        properties: { key: { type: 'string' }, busy: { type: 'boolean' } },
+        required: ['key', 'busy'],
         additionalProperties: false
       }
     }

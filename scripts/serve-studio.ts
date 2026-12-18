@@ -1,0 +1,38 @@
+// Serves the built studio outside OpenCode, on the canvas of a folder (sample artboards when it has
+// none), to try the page in a browser: pnpm build && pnpm studio [folder] [other folders...]
+// The other folders' canvases are known to the server as they are (empty ones too), to try
+// switching canvas: post `{ type: 'canvas', key }` as an `opencode:message` event in the page.
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DEFAULTS } from '../src/options.js';
+import { runtime, startStudio, studioUrl } from '../src/studio.js';
+
+const folder = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : await mkdtemp(path.join(tmpdir(), 'canvas4agents studio-'));
+const state = runtime(DEFAULTS.designs);
+await startStudio(state, (message) => console.log(message));
+const canvas = state.canvases.open(folder);
+
+if (!(await canvas.exists())) {
+  const file = await canvas.recent();
+  const card = (title: string, color: string) =>
+    `<!doctype html><html><head><style>body{margin:0;font:16px system-ui;padding:48px;background:${color}}h1{margin:0 0 8px}button{padding:10px 16px;border:0;border-radius:8px;background:#18181b;color:#fff}</style></head><body><h1>${title}</h1><p>A sample artboard.</p><button>Get started</button></body></html>`;
+  await file.create([{ name: 'Home', html: card('Home', '#f4f4f5') }]);
+  await file.create(
+    [
+      { name: 'Calm', html: card('Calm', '#ecfeff'), width: 480 },
+      { name: 'Bold', html: card('Bold', '#fef3c7'), width: 480 }
+    ],
+    'Hero'
+  );
+}
+
+console.log(`canvas of ${folder}`);
+console.log(studioUrl(state, canvas.key));
+for (const other of process.argv.slice(3)) {
+  const known = state.canvases.open(path.resolve(other));
+  await known.sync(0);
+  console.log(`also ${known.directory}: key ${known.key}`);
+}

@@ -46,14 +46,17 @@ try {
     'gui/init.js',
     'gui/host.js',
     'gui/notes.js',
-    'studio/index.html'
+    'gui/mentions.js',
+    'skills/canvas4agents-design/SKILL.md',
+    'skills/canvas4agents-design/references/craft-adapter.md',
+    'studio/dist/index.html'
   ]) {
     assert.ok(files.includes(file), `Missing ${file}`);
   }
   for (const file of files) {
     assert.match(
       file,
-      /^(dist\/.+|gui\/[^/]+\.(js|toml)|studio\/.+|package\.json|README\.md|LICENSE)$/,
+      /^(dist\/.+|gui\/[^/]+\.(js|toml)|skills\/canvas4agents-design\/(SKILL|references\/[a-z-]+)\.md|studio\/dist\/(index\.html|assets\/[^/]+\.(js|css))|package\.json|README\.md|LICENSE)$/,
       `Unexpected file in the package: ${file}`
     );
   }
@@ -92,6 +95,8 @@ assert.match(manifest, /^id = "canvas4agents"$/m);
 const pkg = JSON.parse(readFileSync(new URL('./node_modules/opencode-canvas4agents/package.json', import.meta.url), 'utf8'));
 assert.match(manifest, new RegExp('^contract = "\\\\d+\\\\.\\\\d+"$', 'm'));
 assert.ok(pkg.dependencies['@opencode/plugin']);
+const skill = readFileSync(new URL('./node_modules/opencode-canvas4agents/skills/canvas4agents-design/SKILL.md', import.meta.url), 'utf8');
+assert.match(skill, /^name: canvas4agents-design$/m);
 `
   );
   execFileSync(process.execPath, ['smoke.mjs'], { cwd: directory, stdio: 'inherit', timeout: 30_000 });
