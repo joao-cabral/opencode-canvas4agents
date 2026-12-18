@@ -8,3 +8,6 @@ coverage
 .opencode
 .worktrees
 CONTEXTO-*.md
+
+# Local planning notes
+docs/plan-move-to-core.md
