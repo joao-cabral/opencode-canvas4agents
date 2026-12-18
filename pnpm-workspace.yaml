@@ -1,0 +1,9 @@
+allowBuilds:
+  "@parcel/watcher": true
+  esbuild: true
+# The plugin tracks the host it runs in, which users update as soon as it ships; the release age
+# check would hold every OpenCode release back by a day.
+minimumReleaseAgeExclude:
+  - "@opencode/*"
+  - "@canvas4agents/*"
+  - canvas4agents

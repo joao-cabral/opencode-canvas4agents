@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>canvas4agents studio</title>
+<style>
+  :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid #8884; flex-wrap: wrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #c33; }
+  .dot.on { background: #3a3; }
+  main { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 1fr); gap: 12px; padding: 12px; overflow: auto; }
+  .card { display: flex; flex-direction: column; border: 1px solid #8886; border-radius: 8px; overflow: hidden; min-height: 0; }
+  .card h3 { margin: 0; padding: 6px 8px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card iframe { flex: 1; border: 0; background: white; min-height: 300px; }
+  .empty { margin: auto; opacity: .7; }
+  button, select { font: inherit; padding: 3px 8px; }
+  #status { font: 11px ui-monospace, monospace; opacity: .7; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="hub" title="Live hub"></span>
+  <select id="boards" aria-label="Board"></select>
+  <label><input type="checkbox" id="pick" /> Select element</label>
+  <span id="status"></span>
+</header>
+<main id="grid"><p class="empty">No boards yet. Ask the agent for variations.</p></main>
+<script>
+const $ = (id) => document.getElementById(id)
+const status = (text) => { $("status").textContent = text }
+
+// OpenCode Desktop injects window.opencode once its web engine has started, which can be after
+// this script runs, so check on every send. Without it (or in a plain browser), the plugin's
+// server queues the message for the window.
+async function send(payload) {
+  if (typeof window.opencode?.postMessage === "function") {
+    window.opencode.postMessage(payload)
+  } else {
+    const res = await fetch("/api/message", { method: "POST", body: JSON.stringify(payload) })
+    if (!res.ok) return status(`Could not send (${res.status})`)
+  }
+  status(payload.type === "choose" ? `Sent: use ${payload.variant}` : `Sent: ${payload.selector}`)
+}
+
+function selectorOf(el) {
+  const parts = []
+  for (; el && el.nodeType === 1 && el.tagName !== "HTML"; el = el.parentElement) {
+    if (el.id) { parts.unshift(`#${CSS.escape(el.id)}`); break }
+    const siblings = el.parentElement ? [...el.parentElement.children].filter((s) => s.tagName === el.tagName) : []
+    parts.unshift(el.tagName.toLowerCase() + (siblings.length > 1 ? `:nth-of-type(${siblings.indexOf(el) + 1})` : ""))
+  }
+  return parts.join(" > ")
+}
+
+const PICK_STYLE = "html.c4a-pick *:hover { outline: 2px solid #4f7cff !important; outline-offset: -1px; cursor: crosshair !important; }"
+
+function watch(frame, board, variant) {
+  frame.addEventListener("load", () => {
+    const doc = frame.contentDocument
+    if (!doc) return
+    const style = doc.createElement("style")
+    style.textContent = PICK_STYLE
+    doc.head?.append(style)
+    const sync = () => doc.documentElement.classList.toggle("c4a-pick", $("pick").checked)
+    $("pick").addEventListener("change", sync)
+    sync()
+    doc.addEventListener("click", (event) => {
+      if (!$("pick").checked) return
+      event.preventDefault()
+      event.stopPropagation()
+      const el = event.target
+      send({ type: "element", board, variant, selector: selectorOf(el), html: el.outerHTML.slice(0, 4000) })
+    }, true)
+  })
+}
+
+let current = new URLSearchParams(location.search).get("board")
+let shown = null
+
+async function render(board) {
+  shown = board.id
+  const cards = await Promise.all(board.variants.map(async (variant) => {
+    const res = await fetch(`/api/boards/${encodeURIComponent(board.id)}/${encodeURIComponent(variant)}`)
+    const card = document.createElement("section")
+    card.className = "card"
+    const title = document.createElement("h3")
+    title.textContent = variant
+    const use = document.createElement("button")
+    use.textContent = "Use this"
+    use.onclick = () => send({ type: "choose", board: board.id, variant })
+    title.append(use)
+    const frame = document.createElement("iframe")
+    frame.title = variant
+    watch(frame, board.id, variant)
+    frame.srcdoc = res.ok ? await res.text() : `<p>Could not load ${variant}</p>`
+    card.append(title, frame)
+    return card
+  }))
+  $("grid").replaceChildren(...cards)
+}
+
+let hub = null
+function connectHub(port) {
+  if (hub || !port) return
+  hub = new WebSocket(`ws://127.0.0.1:${port}`)
+  hub.onopen = () => $("hub").classList.add("on")
+  hub.onclose = () => { $("hub").classList.remove("on"); hub = null }
+}
+
+async function refresh() {
+  const state = await (await fetch("/api/state")).json()
+  connectHub(state.hubPort)
+  const select = $("boards")
+  const ids = state.boards.map((b) => b.id).join()
+  if (select.dataset.ids !== ids) {
+    select.dataset.ids = ids
+    select.replaceChildren(...state.boards.map((b) => new Option(b.title, b.id)))
+  }
+  if (!state.boards.some((b) => b.id === current)) current = state.boards[0]?.id ?? null
+  select.value = current ?? ""
+  const board = state.boards.find((b) => b.id === current)
+  if (board && board.id !== shown) await render(board)
+}
+
+$("boards").onchange = (event) => { current = event.target.value; refresh() }
+window.addEventListener("opencode:message", (event) => {
+  if (event.detail?.type === "board") { current = event.detail.id; refresh() }
+})
+refresh().catch((error) => status(String(error)))
+setInterval(() => refresh().catch(() => {}), 2000)
+</script>
+</body>
+</html>

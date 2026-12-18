@@ -1,0 +1,71 @@
+{
+  "name": "opencode-canvas4agents",
+  "version": "0.0.0",
+  "description": "OpenCode V2 plugin: the agent proposes HTML variations side by side, you select elements and pick one",
+  "keywords": [
+    "opencode",
+    "plugin",
+    "canvas4agents",
+    "design",
+    "html"
+  ],
+  "homepage": "https://github.com/joao-cabral/opencode-canvas4agents#readme",
+  "bugs": {
+    "url": "https://github.com/joao-cabral/opencode-canvas4agents/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joao-cabral/opencode-canvas4agents.git"
+  },
+  "license": "MIT",
+  "author": "João Cabral",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./rpc": {
+      "types": "./dist/rpc.d.ts",
+      "import": "./dist/rpc.js"
+    },
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "dist",
+    "gui/*.js",
+    "gui/plugin.toml",
+    "studio"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "check": "pnpm lint-ci && pnpm build && pnpm test-types && pnpm test && pnpm test:contract && pnpm test:package",
+    "format": "biome format --write .",
+    "lint": "biome check .",
+    "lint-ci": "biome ci .",
+    "prepack": "pnpm build",
+    "test": "tsx --test --test-timeout=60000 test/unit/*.test.ts",
+    "test:contract": "pnpm build && tsx --test --test-timeout=120000 --test-force-exit test/contract/*.test.ts",
+    "test:package": "node scripts/check-package.mjs",
+    "test-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@canvas4agents/mcp": "0.1.0-alpha.0",
+    "@opencode/plugin": "2.6.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@opencode/client": "2.6.3",
+    "@types/node": "^24.19.2",
+    "effect": "4.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "pnpm@11.4.0",
+  "engines": {
+    "node": ">=24.16"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

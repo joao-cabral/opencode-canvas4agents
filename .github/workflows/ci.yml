@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/setup@v3
+        with:
+          runtime: node@24.16.0
+          cache: true
+          install: true
+
+      # The contract tests run the real server, so they need the CLI of the pinned @opencode/plugin.
+      # It goes under the runner's temp folder so nothing global changes. npm 12 skips install
+      # scripts by default, so the postinstall that links the platform binary runs explicitly.
+      - name: Install the OpenCode CLI the plugin is pinned to
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').dependencies['@opencode/plugin']")
+          cli="$RUNNER_TEMP/opencode/node_modules/@opencode/cli"
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/opencode" "@opencode/cli@$version"
+          node "$cli/postinstall.mjs"
+          echo "OPENCODE_BIN=$cli/bin/opencode.exe" >> "$GITHUB_ENV"
+
+      - name: Check
+        run: pnpm check
