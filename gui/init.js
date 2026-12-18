@@ -12,7 +12,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Composer = ctx.GetService("Composer")
   const changed = ctx.CreateSignal()
 
-  const state = { embed: null, url: null, error: null }
+  const state = { embed: null, url: null, error: null, elementNote: null }
 
   function fail(message) {
     state.error = message
@@ -47,7 +47,11 @@ module.exports = plugin.defineWindow((ctx) => {
       return
     }
     const note = noteFor(message)
-    if (note) Composer.AttachNote({ title: note.title, text: note.text, origin: "canvas4agents" })
+    if (!note) return
+    // One selected element at a time: a new selection replaces the card of the previous one.
+    if (message.type === "element" && state.elementNote) Composer.DetachAttachment(state.elementNote)
+    const id = Composer.AttachNote({ title: note.title, text: note.text, origin: "canvas4agents" })
+    if (message.type === "element") state.elementNote = id
   }
 
   Embeds.Message.Connect((id, payload) => {
@@ -74,6 +78,15 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   })
 
+  // Keeps the window drawing the studio while it is open (see host.REPAINT_SECONDS).
+  const repaint = ctx.CreateSignal()
+  task.spawn(async () => {
+    while (!task.signal.aborted) {
+      await task.wait(host.REPAINT_SECONDS)
+      if (state.embed) repaint.Fire()
+    }
+  })
+
   Server.OnEvent(host.BOARD_EVENT).Connect((event) => {
     const data = host.eventData(event)
     task.spawn(() => open(data && data.url))
@@ -92,7 +105,7 @@ module.exports = plugin.defineWindow((ctx) => {
     title: "Studio",
     wide: true,
     render: (view, props) =>
-      view.Memo("studio", `${changed.Version()}:${props.width}x${props.height}`, () => {
+      view.Memo("studio", `${changed.Version()}:${repaint.Version()}:${props.width}x${props.height}`, () => {
         if (state.embed && host.isClosed(Embeds.State(state.embed))) state.embed = null
         if (!state.embed) {
           return ui.col({ w: "full", h: "full", pad: 16, gap: 12 }, [
@@ -103,7 +116,13 @@ module.exports = plugin.defineWindow((ctx) => {
             ui.button({ text: "Open studio", onPress: view.Handler(() => open()) }),
           ])
         }
-        return ui.embed({ embed: state.embed, w: "full", h: "full", label: "canvas4agents studio" })
+        return ui.embed({
+          embed: state.embed,
+          w: "full",
+          h: "full",
+          opacity: host.REPAINT_OPACITY[repaint.Version() % 2],
+          label: "canvas4agents studio",
+        })
       }),
   })
 })

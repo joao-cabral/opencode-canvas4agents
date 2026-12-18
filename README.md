@@ -22,7 +22,7 @@ OpenCode Desktop asks you to enable the plugin and lists what it needs: embedded
 
 1. Ask the agent for variations, such as "give me three takes on a pricing card".
 2. The agent calls `canvas_create_board`, and the Studio panel opens with the variations side by side.
-3. Turn on **Select element** and click parts of a variation. Each click adds a note to your message with the element's selector and HTML.
+3. Turn on **Select element** and click parts of a variation. A click adds a note to your message with the element's selector and HTML. One element at a time: clicking another replaces the note.
 4. Press **Use this** on the variation you want, and send your message. The agent continues from it.
 
 The command **canvas4agents: Open studio** opens the panel at any time. Boards are saved as HTML files in `.opencode/designs/` in your project.

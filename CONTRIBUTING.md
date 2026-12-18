@@ -41,7 +41,7 @@ The `studio/` page is served by the server part and shown by the window part.
 
 - A side panel (`AddPanel`) with an embedded web view (`Embeds`, `ui.embed`) on the studio.
 - Opens when the `board` event arrives, or through the "canvas4agents: Open studio" command.
-- Turns studio messages into composer notes (`Composer.AttachNote`): the chosen variation, or a selected element with its selector and HTML.
+- Turns studio messages into composer notes (`Composer.AttachNote`): the chosen variation, or a selected element with its selector and HTML. A new selection detaches the previous element's note (`Composer.DetachAttachment`).
 
 ### Studio messages
 

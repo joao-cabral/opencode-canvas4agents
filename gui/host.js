@@ -32,3 +32,12 @@ exports.eventData = (event) =>
  * new embed, or try again later.
  */
 exports.isClosed = (state) => !state || state.status === "closed"
+
+/**
+ * The window does not redraw when only the page inside an embed changes: a click in the studio
+ * shows nothing, and its `window.opencode.postMessage` does not arrive, until something else
+ * redraws the panel (resizing it does). So while the studio is open the panel nudges the embed's
+ * opacity between these two values every `REPAINT_SECONDS`, which makes the host draw it again.
+ */
+exports.REPAINT_SECONDS = 0.25
+exports.REPAINT_OPACITY = [1, 0.99]
