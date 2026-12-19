@@ -7,8 +7,9 @@
 // as at 100% (CSS zoom on <html> would not: rects and pointer coordinates would stay zoomed while
 // style px shrink, so every popover, drag and overlay would land off). Each page zoom step is then
 // handed to the canvas as a zoom by the same ratio (zoom-input.ts).
-import { activity, post } from './bridge.js';
+
 import { debugEnabled, debugEvent, startDebugOverlay } from './debug.js';
+import { activity, post } from './host.js';
 import { changeOf, guessBase, type Sample, type Step, stepOf, zoomOf } from './zoom-levels.js';
 
 /** The query parameter that marks the Studio inside the shell. */

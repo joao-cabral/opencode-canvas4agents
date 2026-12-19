@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,13 @@ const run = (args, cwd) =>
     timeout: 600_000,
     maxBuffer: 10 * 1024 * 1024
   });
+
+// The server part runs on the canvas4agents packages, which move together: one exact version.
+const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const core = ['canvas4agents', '@canvas4agents/workspace', '@canvas4agents/studio', '@canvas4agents/mcp'];
+const versions = new Set(core.map((name) => manifest.dependencies?.[name]));
+assert.equal(versions.size, 1, `Pin ${core.join(', ')} to one version in dependencies`);
+assert.match([...versions][0] ?? '', /^\d+\.\d+\.\d+(-[\w.]+)?$/, 'Pin the canvas4agents packages exactly');
 
 try {
   assert.ok(process.platform !== 'win32' || npmCli, 'Cannot locate npm-cli.js on PATH.');

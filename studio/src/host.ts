@@ -1,0 +1,182 @@
+// The Studio's host adapter for OpenCode Desktop (`StudioHostAdapter` of @canvas4agents/studio):
+// messages out go to the window (gui/init.js, gui/notes.js), messages in come from it.
+//
+// Out: OpenCode Desktop injects `window.opencode` once its web engine has started, which can be
+// after this page's scripts ran, so it is checked on every send. Without it (or in a plain
+// browser) the plugin's server queues the message for the window (`POST /api/message`, drained by
+// the `take` RPC). The Studio runs in the shell's iframe (page-zoom.ts) and the host injects the
+// bridge in the top document.
+//
+// In: the window's `Embeds.PostMessage` arrives as an `opencode:message` event in the top
+// document; the shell dispatches it again in the Studio's window. Desktop keeps some keys for
+// itself (mod+= and mod+- zoom the whole page), so its commands with the same keys send them as
+// `zoom` and `view` messages (gui/host.js STUDIO_KEYS).
+import type { StudioHostAdapter, StudioInMessage, StudioOutMessage } from '@canvas4agents/studio';
+import { debugEvent } from './debug.js';
+import { onPageZoomStep, zoomCanvasBy } from './zoom-input.js';
+
+declare global {
+  interface Window {
+    opencode?: { postMessage?: (payload: unknown) => void };
+  }
+}
+
+/** Anything the page sends the window: the Studio's messages and this package's own (`design`). */
+export type OutMessage = StudioOutMessage | { type: string; [key: string]: unknown };
+
+export async function post(message: OutMessage): Promise<boolean> {
+  let host: Window['opencode'];
+  try {
+    host = window.opencode ?? window.top?.opencode;
+  } catch {}
+  if (typeof host?.postMessage === 'function') {
+    host.postMessage(message);
+    return true;
+  }
+  const res = await fetch('/api/message', { method: 'POST', body: JSON.stringify(message) });
+  return res.ok;
+}
+
+/** Activity messages at most this often. */
+export const ACTIVITY_INTERVAL_MS = 100;
+
+let lastActivity = 0;
+
+/**
+ * Tells the window the user is interacting, so it redraws the embed every frame for a moment
+ * (gui/host.js, ACTIVE_SECONDS): the host does not redraw an embed on its own. `force` skips the
+ * throttle (a tooltip or a resize handle's hover changed the frame).
+ */
+export function activity(force = false): void {
+  const now = performance.now();
+  if (!force && now - lastActivity < ACTIVITY_INTERVAL_MS) return;
+  lastActivity = now;
+  void post({ type: 'activity' }).catch(() => {});
+}
+
+/**
+ * Input the Studio does not report itself: releases (the end of a drag must be drawn) and entering
+ * or leaving a resize handle, at once, so the window draws the frame with its cursor and fill.
+ */
+export function watchActivity(): () => void {
+  const release = () => activity();
+  const handle = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest('.c4a-handle')) activity(true);
+  };
+  const options = { capture: true, passive: true } as const;
+  window.addEventListener('pointerup', release, options);
+  window.addEventListener('keyup', release, options);
+  window.addEventListener('pointerover', handle, options);
+  window.addEventListener('pointerout', handle, options);
+  return () => {
+    window.removeEventListener('pointerup', release, options);
+    window.removeEventListener('keyup', release, options);
+    window.removeEventListener('pointerover', handle, options);
+    window.removeEventListener('pointerout', handle, options);
+  };
+}
+
+/** A key the page itself handled this recently is not handled again when its message comes. */
+const SAME_KEY_MS = 400;
+
+/** The key each message stands for, as `KeyboardEvent.code` with its modifiers. */
+const MESSAGE_KEYS: Record<string, string> = {
+  'zoom:in': 'mod+Equal',
+  'zoom:out': 'mod+Minus',
+  'zoom:reset': 'mod+Digit0',
+  'zoom:fit': 'shift+Digit1',
+  'view:toggle': 'shift+Digit2'
+};
+
+const handled = new Map<string, number>();
+
+/**
+ * A zoom key may reach the canvas twice: as the page zoom step the shell undid (page-zoom.ts) and
+ * as the window command's message. The first to come within `SAME_KEY_MS` zooms the canvas.
+ */
+const zoomedBy: { source?: 'page' | 'message'; at: number } = { at: Number.NEGATIVE_INFINITY };
+
+export function claimZoom(source: 'page' | 'message', now = performance.now()): boolean {
+  if (zoomedBy.source && zoomedBy.source !== source && now - zoomedBy.at < SAME_KEY_MS) return false;
+  zoomedBy.source = source;
+  zoomedBy.at = now;
+  return true;
+}
+
+function chord(event: KeyboardEvent) {
+  return `${event.metaKey || event.ctrlKey ? 'mod+' : ''}${event.shiftKey ? 'shift+' : ''}${event.code}`;
+}
+
+/**
+ * The window's message as the Studio takes it, or undefined to drop it. The window names a
+ * project `key` (`{ type: 'canvas', key }`); the Studio calls it `project`.
+ */
+export function inMessage(raw: unknown): StudioInMessage | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const message = raw as { type?: unknown; key?: unknown; project?: unknown; action?: unknown };
+  if (typeof message.type !== 'string') return undefined;
+  if (message.type === 'canvas') {
+    const project = typeof message.project === 'string' ? message.project : message.key;
+    if (typeof project !== 'string' || !/^[0-9a-f]{12}$/.test(project)) return undefined;
+    return { type: 'canvas', project };
+  }
+  if (message.type === 'submitted' || message.type === 'zoom' || message.type === 'view') {
+    return raw as StudioInMessage;
+  }
+  return undefined;
+}
+
+/** Keeps the shell's address on the project shown, so a reload of the embed shows it again. */
+function followInTop(project: string, file?: string) {
+  try {
+    const top = window.top;
+    if (!top || top === window) return;
+    const params = new URLSearchParams(top.location.search);
+    params.set('canvas', project);
+    if (file) params.set('file', file);
+    else params.delete('file');
+    top.history.replaceState(top.history.state, '', `${top.location.pathname}?${params}${top.location.hash}`);
+  } catch {}
+}
+
+/** Remembers the shown project and file in the shell's address (`onViewChange` of the Studio). */
+export function followView(view: { project: string; file: { slug: string } }): void {
+  followInTop(view.project, view.file.slug);
+}
+
+/** The adapter the Studio gets. */
+export function openCodeHost(): StudioHostAdapter {
+  const listeners = new Set<(message: StudioInMessage) => void>();
+  const emit = (message: StudioInMessage) => {
+    for (const listener of [...listeners]) listener(message);
+  };
+  window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) handled.set(chord(event), performance.now());
+  });
+  window.addEventListener('opencode:message', (event) => {
+    const raw = (event as CustomEvent).detail as { type?: unknown; action?: unknown } | undefined;
+    const message = inMessage(raw);
+    if (!message) return;
+    const key =
+      typeof raw?.action === 'string' ? MESSAGE_KEYS[`${String(raw.type)}:${raw.action}`] : undefined;
+    if (key && performance.now() - (handled.get(key) ?? Number.NEGATIVE_INFINITY) < SAME_KEY_MS) return;
+    if (message.type === 'zoom' && raw?.action !== 'fit' && !claimZoom('message')) return;
+    if (message.type === 'canvas') followInTop(message.project);
+    debugEvent({ type: 'host-message', message: message.type });
+    emit(message);
+  });
+  // The page zoom steps the shell undid zoom the canvas instead; a jump back to 100% is the
+  // canvas's own reset.
+  onPageZoomStep((step) => {
+    if (!claimZoom('page')) return;
+    if (step.kind === 'reset') emit({ type: 'zoom', action: 'reset' });
+    else zoomCanvasBy(step.ratio);
+  });
+  return {
+    post: (message) => post(message),
+    onMessage(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
+  };
+}

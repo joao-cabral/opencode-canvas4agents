@@ -13,7 +13,7 @@ const folder = process.argv[2]
   : await mkdtemp(path.join(tmpdir(), 'canvas4agents studio-'));
 const state = runtime(DEFAULTS.designs);
 await startStudio(state, (message) => console.log(message));
-const canvas = state.canvases.open(folder);
+const canvas = state.workspace.open(folder);
 
 if (!(await canvas.exists())) {
   const file = await canvas.recent();
@@ -32,7 +32,7 @@ if (!(await canvas.exists())) {
 console.log(`canvas of ${folder}`);
 console.log(studioUrl(state, canvas.key));
 for (const other of process.argv.slice(3)) {
-  const known = state.canvases.open(path.resolve(other));
+  const known = state.workspace.open(path.resolve(other));
   await known.sync(0);
   console.log(`also ${known.directory}: key ${known.key}`);
 }

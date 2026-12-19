@@ -1,26 +1,5 @@
-/* The Studio is always dark (main.tsx puts `c4a-dark` on <html>); the canvas is #131416 with
-   #3a3d41 dots every 16 px, and the chrome around it uses the same greys. */
-:root {
-  --studio-canvas: #131416;
-  --studio-dot: #3a3d41;
-  --studio-bg: #18191b;
-  --studio-surface: #1f2123;
-  --studio-border: #2c2e31;
-  --studio-control: #3a3d41;
-  --studio-fg: #ececed;
-  --studio-muted: #9a9ca1;
-  color-scheme: dark;
-}
-
-/* The canvas4agents dark theme, in the same greys. */
-.c4a-dark .c4a-root,
-.c4a-dark [data-c4a-overlay] {
-  --c4a-bg: var(--studio-bg);
-  --c4a-surface: var(--studio-surface);
-  --c4a-canvas: var(--studio-canvas);
-  --c4a-border: var(--studio-border);
-}
-
+/* The page around the Studio: the shell (page-zoom.ts), the debug overlay and the Design menu.
+   The Studio's own styles come from canvas4agents and @canvas4agents/studio. */
 html,
 body,
 #root {
@@ -35,10 +14,8 @@ body {
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
-  color: var(--studio-fg);
-  background: var(--studio-canvas);
+  background: #111113;
+  color-scheme: dark;
 }
 
 /* The shell around the Studio (page-zoom.ts): only the iframe, sized and zoomed by the script. */
@@ -50,199 +27,6 @@ body {
   width: 100vw;
   height: 100vh;
   border: 0;
-}
-
-.studio {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.studio-spacer {
-  flex: 1;
-}
-
-/* Pills on the canvas (canvas-chrome.tsx), in the style and height of the artboard switcher. */
-.studio-pill {
-  top: 15px;
-  z-index: 16;
-  height: 36px;
-  padding: 3px;
-  white-space: nowrap;
-}
-.studio-pill .c4a-tool {
-  min-width: 28px;
-  height: 28px;
-}
-.studio-pill-left {
-  left: 12px;
-}
-.studio-main[data-view="page"] .studio-pill-right {
-  top: 63px;
-}
-.studio-pill-text {
-  padding: 0 8px;
-  color: var(--c4a-fg-muted);
-  font-size: 12px;
-}
-.studio-pill .studio-pill-button {
-  gap: 6px;
-  padding: 0 10px;
-  color: var(--c4a-fg);
-}
-
-.studio-status-line {
-  position: absolute;
-  bottom: 20px;
-  left: 16px;
-  z-index: 16;
-  max-width: 40%;
-  margin: 0;
-  padding: 6px 10px;
-  overflow: hidden;
-  border: 1px solid var(--studio-border);
-  border-radius: 8px;
-  background: var(--studio-surface);
-  color: var(--studio-muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.studio-status-line[data-error] {
-  color: #f87171;
-}
-.studio-status-line:has(.studio-status-action) {
-  pointer-events: auto;
-}
-.studio-status-action {
-  margin-left: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--c4a-fg);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.studio-agent::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: #6b6e73;
-  vertical-align: 1px;
-}
-
-.studio-agent[data-status="connecting"]::before {
-  background: #f59e0b;
-}
-
-.studio-agent[data-status="connected"]::before {
-  background: #22c55e;
-}
-
-.studio-main {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-/* Dots every 16 world px that follow the camera (dot-grid.ts sets the variables). */
-.studio-main .c4a-viewport,
-.studio-blank {
-  background-color: var(--studio-canvas);
-  background-image: radial-gradient(circle at 1px 1px, var(--studio-dot) 1px, transparent 1.5px);
-  background-size: var(--dot-size, 16px) var(--dot-size, 16px);
-  background-position: var(--dot-x, 0) var(--dot-y, 0);
-}
-
-.studio-blank {
-  position: relative;
-  flex: 1;
-  height: 100%;
-}
-
-/* The canvas's own empty line; the Studio shows its hint in the middle instead. */
-.studio-main .c4a-empty {
-  display: none;
-}
-
-/* A small hint on an empty canvas; the canvas stays usable under it. */
-.studio-hint {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 5;
-  max-width: 320px;
-  margin: 0;
-  transform: translate(-50%, -50%);
-  color: var(--studio-muted);
-  text-align: center;
-  line-height: 1.5;
-  pointer-events: none;
-}
-
-.studio-action {
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.studio-action:hover {
-  border-color: var(--studio-control);
-}
-
-.studio-action[data-danger] {
-  border-color: #dc2626;
-  color: #f87171;
-}
-
-.studio-empty {
-  margin: 0;
-  padding: 24px;
-  color: var(--studio-muted);
-}
-
-/*
- * WORKAROUND: the comment composer puts the "@Agent" mention and the textarea side by side in a
- * wrapping flex row, so the text ran in a narrow column next to the pill. Here the pill sits at the
- * start of the first line and the textarea's first line is indented by its width (text-indent
- * moves the caret and the placeholder too; the field still grows with its scrollHeight).
- * --studio-mention-width is the pill ("@Agent", 12px) plus the space after it.
- */
-.c4a-message-input:has(> .c4a-mention) {
-  --studio-mention-width: 62px;
-  position: relative;
-  display: block;
-}
-.c4a-message-input > .c4a-mention {
-  position: absolute;
-  top: 2px;
-  left: 0;
-  margin: 0;
-  pointer-events: none;
-}
-.c4a-message-input > .c4a-mention + textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  line-height: 20px;
-  text-indent: var(--studio-mention-width);
-  /* The field measures its height at height:auto, where a scrollbar would narrow it by a line. */
-  scrollbar-width: none;
 }
 
 /* DEBUG (temporary, debug.ts): the last input events the page saw. */
@@ -264,300 +48,50 @@ body {
   pointer-events: none;
 }
 
-/* The element bar's Chat action (selection-chat.tsx). */
-.studio-bubble-chat {
+/* The Design menu and the findings badge (design.tsx). */
+.studio-design-menu {
+  width: 248px;
+}
+
+.studio-design-menu .c4a-menu-item {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.studio-design-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+
+.studio-design-hint {
+  color: var(--c4a-fg-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.studio-design-note {
+  margin: 4px 0 0;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--c4a-border);
+  color: var(--c4a-fg-muted);
+  font-size: 11px;
+}
+
+.studio-findings {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-}
-.studio-bubble-separator {
-  width: 1px;
-  height: 16px;
-  margin: 0 2px;
-  background: var(--c4a-border);
-}
-.c4a-bubble .studio-bubble-chat-button {
-  padding: 0 8px 0 6px;
-  color: var(--c4a-fg);
+  gap: 5px;
+  border-color: color-mix(in srgb, #f59e0b 55%, transparent);
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
 }
 
-/*
- * WORKAROUND: the selection's resize handles (canvas4agents) are 7 px squares, half over the
- * element's edge, so the resize cursor showed only when the pointer hit them exactly. Each one
- * takes about three times its size (the hit area follows the canvas zoom with the handle) and fills on
- * hover, so it is clear which handle the drag will take.
- */
-.c4a-handle[data-interactive]::before {
-  content: "";
-  position: absolute;
-  inset: -150%;
-}
-.c4a-handle[data-interactive] {
-  transition:
-    background-color 80ms ease-out,
-    scale 80ms ease-out;
-}
-.c4a-handle[data-interactive]:hover {
-  background: var(--c4a-accent);
-  scale: 1.4;
-}
-
-/* The in-page color picker (color-picker.tsx). */
-.studio-color-picker {
-  position: fixed;
-  z-index: 1001;
-  box-sizing: border-box;
-  width: 232px;
-  padding: 10px;
-  border: 1px solid var(--studio-border);
-  border-radius: 8px;
-  background: var(--studio-surface);
-  color: var(--studio-fg);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-  font-size: 12px;
-}
-.studio-color-heading {
-  margin: 0 0 6px;
-  color: var(--studio-muted);
-  font-size: 11px;
-}
-.studio-color-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 20px);
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.studio-color-swatch,
-.studio-color-preview {
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 4px;
-  background:
-    linear-gradient(var(--studio-swatch), var(--studio-swatch)),
-    repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 8px 8px;
-}
-.studio-color-swatch {
-  cursor: pointer;
-}
-.studio-color-swatch:hover {
-  scale: 1.12;
-}
-.studio-color-swatch[aria-pressed="true"] {
-  outline: 2px solid var(--c4a-accent);
-  outline-offset: 1px;
-}
-.studio-color-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.studio-color-preview {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-}
-.studio-color-hex {
-  flex: 1;
-  min-width: 0;
-}
-.studio-color-more {
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--studio-border);
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-/* The Insert panel (library-panel.tsx), above the canvas's bottom toolbar. */
-.studio-library {
-  position: absolute;
-  bottom: 72px;
-  left: 50%;
-  z-index: 17;
-  display: flex;
-  flex-direction: column;
-  width: min(584px, calc(100% - 32px));
-  max-height: min(520px, calc(100% - 160px));
-  overflow: hidden;
-  border: 1px solid var(--studio-border);
-  border-radius: 12px;
-  background: var(--studio-surface);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  color: var(--studio-fg);
-  transform: translateX(-50%);
-}
-/* While a component is dragged, the drop goes to the artboard under the panel. */
-.studio-library[data-dragging] {
-  opacity: 0;
-  pointer-events: none;
-}
-.studio-library-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 10px 8px;
-  border-bottom: 1px solid var(--studio-border);
-}
-.studio-library-header input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--studio-border);
-  border-radius: 7px;
-  outline: none;
-  background: var(--studio-bg);
-  color: inherit;
-  font: inherit;
-}
-.studio-library-header input:focus {
-  border-color: var(--c4a-accent);
-}
-/* Section chips: one row that scrolls sideways when the panel is narrow. */
-.studio-library-chips {
-  display: flex;
-  gap: 4px;
-  margin: 0 -10px;
-  padding: 0 10px 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.studio-library-chip {
-  flex-shrink: 0;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--studio-border);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--studio-muted);
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.studio-library-chip:hover {
-  border-color: var(--studio-control);
-  color: var(--studio-fg);
-}
-.studio-library-chip[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--studio-fg);
-  color: var(--studio-bg);
-}
-.studio-library-chip:focus-visible {
-  outline: 2px solid var(--c4a-accent);
-  outline-offset: 1px;
-}
-.studio-library-body {
-  flex: 1;
-  min-height: 0;
-  padding: 4px 10px 12px;
-  overflow: auto;
-}
-.studio-library-group h3 {
-  margin: 10px 2px 6px;
-  color: var(--studio-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.studio-library-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 6px;
-}
-.studio-library-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 4px 4px 6px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: grab;
-}
-.studio-library-item:hover,
-.studio-library-item:focus-visible {
-  border-color: var(--studio-border);
-  background: var(--studio-bg);
-  outline: none;
-}
-.studio-library-item[aria-pressed="true"] {
-  border-color: var(--c4a-accent);
-}
-.studio-library-preview {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 5px;
-  background: var(--studio-canvas);
-  pointer-events: none;
-}
-.studio-library-label {
-  padding: 0 2px;
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.studio-library-empty {
-  margin: 16px 2px;
-  color: var(--studio-muted);
-}
-.studio-library-note {
-  margin: 4px 2px 8px;
-  color: var(--studio-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-.studio-library-item[data-too-large] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.studio-library-preview iframe {
-  display: block;
-}
-
-/* Tooltips (tooltip.ts): in the top layer, never in the pointer's way. */
-.studio-tooltip {
-  position: fixed;
-  inset: auto;
-  z-index: 2147483647;
-  box-sizing: border-box;
-  max-width: 280px;
-  margin: 0;
-  padding: 4px 8px;
-  overflow: visible;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 6px;
-  background: #0b0c0d;
-  color: #ececed;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
-  font:
-    500 12px / 1.4 ui-sans-serif,
-    system-ui,
-    sans-serif;
-  white-space: pre-line;
-  pointer-events: none;
-}
-.studio-tooltip:not([data-open]) {
-  display: none;
-}
-.studio-tooltip kbd {
-  margin-left: 8px;
-  color: #9a9ca1;
-  font: inherit;
-  font-weight: 400;
-  white-space: nowrap;
+.studio-findings-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }

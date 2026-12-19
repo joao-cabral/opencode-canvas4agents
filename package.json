@@ -52,10 +52,11 @@
     "test-types": "tsc --noEmit && tsc --noEmit -p studio"
   },
   "dependencies": {
-    "@canvas4agents/mcp": "0.1.0-alpha.0",
+    "@canvas4agents/mcp": "0.3.0-alpha.7",
+    "@canvas4agents/studio": "0.3.0-alpha.7",
+    "@canvas4agents/workspace": "0.3.0-alpha.7",
     "@opencode/plugin": "2.6.4",
-    "canvas4agents": "0.1.0-alpha.0",
-    "htmlparser2": "12.0.0"
+    "canvas4agents": "0.3.0-alpha.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
