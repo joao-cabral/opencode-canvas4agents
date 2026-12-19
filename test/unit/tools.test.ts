@@ -1,6 +1,6 @@
 // The OpenCode side of the canvas tools: what the plugin adds to `createCanvasTools` of
 // canvas4agents/agent (registration with OpenCode, the Studio opened for the calling session,
-// drafts, the design check, the Studio's live session scoped to its project, captures as files).
+// drafts, the design check, captures as files, and one live hub for several projects).
 // The tools' own behaviour is tested in the core.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { Workspace } from '@canvas4agents/workspace';
 import type { Info } from '@opencode/plugin/promise/tool';
 import { connectLiveSession, contentVersion, type LiveDocument, type LiveSession } from 'canvas4agents/agent';
 import { DesignCheck } from '../../src/design/check.js';
-import { activityOf, draftsOf, type Runtime } from '../../src/studio.js';
+import { activityOf, draftsOf, findingsOf, type Runtime } from '../../src/studio.js';
 import { addTools } from '../../src/tools.js';
 
 const root = await mkdtemp(path.join(tmpdir(), 'c4a tools-'));
@@ -184,20 +184,22 @@ describe('canvas tools without the studio', () => {
     activityOf(state).execution('s', false);
   });
 
-  it('list design-check findings after create and apply, kept for the Design menu', async () => {
+  it('list design-check findings after create and apply, kept for the Studio', async () => {
     const text = await run('canvas_create', {
       file: 'Checks',
       artboards: [{ name: 'Tiny', html: '<p style="font-size:9px">tiny</p>' }]
     });
     assert.match(
       text,
-      /Design check \(Impeccable detect\): 1 finding\..*\n- \[warning\] Small text \(small-text\), line 1: 9px "tiny"/
+      /Design check: 1 finding\..*\n- warning small-text: Small text: 9px "tiny" \(element [\d.]+\)/
     );
     assert.match(
       text,
       /no DESIGN\.md at its root: do not invent a style\. Suggest setting one up first \(the craft-setup skill/
     );
-    assert.equal(design.result(`${project.file('checks')?.key}:tiny`)?.count, 1);
+    const kept = findingsOf(state).of(project.key, 'checks').tiny;
+    assert.equal(kept?.length, 1);
+    assert.ok(kept?.[0]?.nodeId, 'the core places the line on an element');
     const document = await project.file('checks')?.read('tiny');
     const applied = await run('canvas_apply', {
       id: 'checks:tiny',
@@ -222,6 +224,8 @@ describe('canvas tools without the studio', () => {
 
 describe('canvas tools with the studio open', () => {
   let session: LiveSession;
+  /** The project the Studio shows: another folder's, with a file "Main" too, first. */
+  let shown = other.key;
   const documents = new Map<string, LiveDocument>();
   const set = (id: string, html: string) =>
     documents.set(id, {
@@ -240,8 +244,9 @@ describe('canvas tools with the studio open', () => {
     session = connectLiveSession({
       url: `ws://127.0.0.1:${state.hub?.port}`,
       source: {
-        documents: () => [...documents.values()],
+        documents: () => [...documents.values()].map((document) => ({ ...document, project: shown })),
         shown: () => 'main',
+        project: () => shown,
         write: async (id, html, baseVersion) => {
           const current = documents.get(id);
           if (!current) return { ok: false };
@@ -255,6 +260,7 @@ describe('canvas tools with the studio open', () => {
             id: 'c1',
             documentId: 'hero-calm',
             collection: 'main',
+            project: shown,
             nodeId: '0',
             target: { tag: 'h1', text: 'Calm' },
             body: 'Bigger',
@@ -272,13 +278,14 @@ describe('canvas tools with the studio open', () => {
   after(() => session.close());
 
   it("ignore the Studio while it shows another project's file of the same name", async () => {
-    state.shown = other.key;
-    assert.equal((await run('canvas_list')).editor, 'closed');
+    assert.equal((await run('canvas_list')).editor, 'open on another project');
     assert.equal((await run('canvas_read', { id: 'main:hero-loud' })).html, '<h1 id="t">LOUD</h1>');
   });
 
   it('read and write through the studio when it shows this project, and save the file', async () => {
-    state.shown = project.key;
+    shown = project.key;
+    session.publish();
+    while (!state.hub?.forProject(project.key).shown) await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal((await run('canvas_list')).editor, 'open on the file "Main"');
     const read = await run('canvas_read', { id: 'main:hero-loud' });
     assert.equal(read.html, '<h1 id="t">LOUD!!</h1>');

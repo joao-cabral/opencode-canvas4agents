@@ -13,6 +13,7 @@
 // `zoom` and `view` messages (gui/host.js STUDIO_KEYS).
 import type { StudioHostAdapter, StudioInMessage, StudioOutMessage } from '@canvas4agents/studio';
 import { debugEvent } from './debug.js';
+import { designNote } from './design-message.js';
 import { onPageZoomStep, zoomCanvasBy } from './zoom-input.js';
 
 declare global {
@@ -21,7 +22,7 @@ declare global {
   }
 }
 
-/** Anything the page sends the window: the Studio's messages and this package's own (`design`). */
+/** Anything the page sends the window: the Studio's messages, `design` as gui/notes.js takes it. */
 export type OutMessage = StudioOutMessage | { type: string; [key: string]: unknown };
 
 export async function post(message: OutMessage): Promise<boolean> {
@@ -35,6 +36,16 @@ export async function post(message: OutMessage): Promise<boolean> {
   }
   const res = await fetch('/api/message', { method: 'POST', body: JSON.stringify(message) });
   return res.ok;
+}
+
+/** Whether the project has the Impeccable skill (`GET /api/skills/<project key>`). */
+async function hasImpeccable(project: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/skills/${encodeURIComponent(project)}`);
+    return res.ok && ((await res.json()) as { impeccable?: unknown }).impeccable === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Activity messages at most this often. */
@@ -173,7 +184,8 @@ export function openCodeHost(): StudioHostAdapter {
     else zoomCanvasBy(step.ratio);
   });
   return {
-    post: (message) => post(message),
+    post: async (message) =>
+      post(message.type === 'design' ? designNote(message, await hasImpeccable(message.project)) : message),
     onMessage(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

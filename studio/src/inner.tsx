@@ -1,10 +1,9 @@
 // The Studio itself (@canvas4agents/studio), inside the shell's iframe (page-zoom.ts) or on its own,
-// with the OpenCode host adapter (host.ts) and the Design menu (design.tsx).
+// with the OpenCode host adapter (host.ts).
 import 'canvas4agents/react/styles.css';
 import '@canvas4agents/studio/styles.css';
 import { httpStudioApi, mountStudio } from '@canvas4agents/studio';
 import { watchInput } from './debug.js';
-import { DesignActions } from './design.js';
 import { activity, followView, openCodeHost, watchActivity } from './host.js';
 import { startZoomInput } from './zoom-input.js';
 
@@ -19,7 +18,6 @@ if (!root) throw new Error('Missing #root');
 mountStudio(root, {
   api: httpStudioApi(),
   host: openCodeHost(),
-  renderArtboardActions: (file, artboard) => <DesignActions artboard={artboard} file={file} />,
   // A tooltip that shows or hides changes the frame: the window must draw it.
   canvasHost: { onTooltipChange: () => activity(true) },
   onViewChange: followView

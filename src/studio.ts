@@ -8,17 +8,17 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type LiveHub, startLiveHub } from '@canvas4agents/mcp';
+import { type LiveHub, SKILL_DIR, startLiveHub } from '@canvas4agents/mcp';
 import { createStudioHandler } from '@canvas4agents/studio/server';
 import { type Project, slug, Workspace } from '@canvas4agents/workspace';
-import { ActivityHub, DraftTracker } from 'canvas4agents/agent';
+import { ActivityHub, DesignFindings, DraftTracker } from 'canvas4agents/agent';
 import { DesignCheck } from './design/check.js';
 
 /** The built Studio page; dist/studio.js and src/studio.ts both sit one level below the package root. */
 export const STUDIO_ROOT = fileURLToPath(new URL('../studio/dist/', import.meta.url));
 
-/** The skill this package ships (`skills/`), next to `studio/` at the package root. */
-export const SKILL_FILE = fileURLToPath(new URL('../skills/canvas4agents-design/SKILL.md', import.meta.url));
+/** The design skill, shipped by `@canvas4agents/mcp` (`skills/canvas4agents-design`). */
+export const SKILL_FILE = path.join(SKILL_DIR, 'SKILL.md');
 
 /** Studio messages kept for the window before the oldest are dropped. */
 export const INBOX_LIMIT = 50;
@@ -43,13 +43,10 @@ export interface Runtime {
   activity?: ActivityHub;
   /** Artboards the agent is still writing, streamed with the activity. */
   drafts?: DraftTracker;
-  /** The design check and its latest findings per artboard (`design/check.ts`). */
+  /** The design check (`design/check.ts`). */
   design?: DesignCheck;
-  /**
-   * The project the Studio asked for last (`/api/state?canvas=`): the one its live session shows.
-   * The Studio names its live collections by file slug only, so this tells the projects apart.
-   */
-  shown?: string;
+  /** The latest design-check findings per artboard, which the Studio shows. */
+  findings?: DesignFindings;
   starting?: Promise<void>;
 }
 
@@ -70,10 +67,12 @@ export function runtime(designs: string): Runtime {
     delete state.activity;
     delete state.drafts;
     delete state.design;
+    delete state.findings;
   }
   if (state.activity && !(state.activity instanceof ActivityHub)) delete state.activity;
   if (state.drafts && !(state.drafts instanceof DraftTracker)) delete state.drafts;
   if (state.design && !(state.design instanceof DesignCheck)) delete state.design;
+  if (state.findings && !(state.findings instanceof DesignFindings)) delete state.findings;
   return state;
 }
 
@@ -81,6 +80,12 @@ export function runtime(designs: string): Runtime {
 export function designOf(state: Runtime): DesignCheck {
   state.design ??= new DesignCheck();
   return state.design;
+}
+
+/** The runtime's design-check findings, created on first use. */
+export function findingsOf(state: Runtime): DesignFindings {
+  state.findings ??= new DesignFindings();
+  return state.findings;
 }
 
 /** The runtime's agent activity, created on first use. */
@@ -142,6 +147,7 @@ function handler(state: Runtime) {
     hubError: () => state.hubError,
     activity: activityOf(state),
     drafts: draftsOf(state),
+    designFindings: findingsOf(state),
     onMessage: (message) => enqueue(state, JSON.stringify(message)),
     routes: (req, res, url) => routes(state, req, res, url),
     appRoot: STUDIO_ROOT,
@@ -150,32 +156,16 @@ function handler(state: Runtime) {
 }
 
 /**
- * The plugin's routes: `GET /api/design/<file key>` (the Design menu's state), `POST /api/debug`
- * (temporary), and noting which project the Studio shows from its `/api/state` polls.
+ * The plugin's routes: `GET /api/skills/<project key>` (the design skills installed for the
+ * project, which the host adapter adds to the Design menu's messages) and `POST /api/debug`
+ * (temporary).
  */
 async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  if (url.pathname === '/api/state' && req.method === 'GET') {
-    const shown = url.searchParams.get('canvas');
-    if (shown) state.shown = shown;
-    return false;
-  }
-  const design = /^\/api\/design\/([0-9a-f]{12})$/.exec(url.pathname);
-  if (design && req.method === 'GET') {
-    const found = await state.workspace.fileByKey(design[1] ?? '');
-    if (!found) {
-      json(res, 404, { error: 'canvas' });
-      return true;
-    }
-    await found.file.sync();
-    const check = designOf(state);
-    const names: Record<string, string> = {};
-    const checks: Record<string, { count: number; lines: readonly string[] }> = {};
-    for (const artboard of found.file.list()) {
-      names[artboard.id] = artboard.name;
-      const result = check.result(designKey(found.file, artboard.id));
-      if (result?.count) checks[artboard.id] = { count: result.count, lines: result.lines };
-    }
-    json(res, 200, { project: found.project.name, ...check.tools(found.project.directory), names, checks });
+  const skills = /^\/api\/skills\/([0-9a-f]{12})$/.exec(url.pathname);
+  if (skills && req.method === 'GET') {
+    const project = state.workspace.byKey(skills[1] ?? '');
+    if (project) json(res, 200, designOf(state).tools(project.directory));
+    else json(res, 404, { error: 'project' });
     return true;
   }
   // DEBUG (temporary, remove with studio/src/debug.ts): what input reaches the page in the host.
@@ -197,9 +187,6 @@ async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse,
   }
   return false;
 }
-
-/** The key of an artboard's design check results. */
-export const designKey = (file: { key: string }, id: string) => `${file.key}:${id}`;
 
 /**
  * The project the Studio shows for a window: the one of `directory` (made on first use), else the
@@ -230,11 +217,6 @@ export function studioUrl(state: Runtime, project?: string, file?: string): stri
   if (!project) return state.url;
   const query = new URLSearchParams({ canvas: project, ...(file ? { file } : {}) });
   return `${state.url}?${query}`;
-}
-
-/** Whether the Studio's live session shows `project` (see {@link Runtime.shown}). */
-export function isShown(state: Runtime, project: Pick<Project, 'key'>): boolean {
-  return Boolean(state.hub?.connected) && state.shown === project.key;
 }
 
 /**

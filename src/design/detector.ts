@@ -1,7 +1,7 @@
 // The design check: runs an external UI anti-pattern detector (Impeccable's `detect` command, an
-// optional tool this package never installs) on artboard HTML and turns its JSON into a short list
-// the agent can act on. No host APIs here: the lookup takes its file system and environment as
-// arguments, and the runner takes its spawn, so other hosts can reuse it.
+// optional tool this package never installs) on artboard HTML and reads its JSON findings. No host
+// APIs here: the lookup takes its file system and environment as arguments, and the runner takes
+// its spawn, so other hosts can reuse it.
 import { spawn as nodeSpawn } from 'node:child_process';
 import path from 'node:path';
 
@@ -32,12 +32,8 @@ export const HOME_LAUNCHER = ['.agents', 'skills', 'impeccable', 'scripts', 'imp
 
 /** How long one detector run may take before it is killed, in ms. */
 export const DETECT_TIMEOUT_MS = 3000;
-/** Groups of findings listed per artboard at most. */
-export const FINDINGS_LIMIT = 8;
 /** Largest detector output read, in bytes. */
 const OUTPUT_LIMIT = 4 * 1024 * 1024;
-const SNIPPET_LIMIT = 120;
-const LINES_LISTED = 5;
 
 /**
  * The detector to run for `setting`, in order: the configured path, the launcher of the skill in
@@ -97,75 +93,6 @@ export function dedupe(findings: readonly Finding[]): Finding[] {
     seen.add(key);
     return true;
   });
-}
-
-const SEVERITY_ORDER = ['error', 'critical', 'high', 'warning', 'medium', 'low', 'info', 'advisory'];
-const rank = (severity: string) => {
-  const index = SEVERITY_ORDER.indexOf(severity.toLowerCase());
-  return index < 0 ? SEVERITY_ORDER.length : index;
-};
-
-/** One rule's findings, as listed to the agent. */
-export interface FindingGroup {
-  readonly antipattern: string;
-  readonly name: string;
-  readonly severity: string;
-  readonly count: number;
-  readonly lines: readonly number[];
-  readonly snippet?: string;
-}
-
-/** Findings grouped by rule, most severe and most frequent first. */
-export function groupFindings(findings: readonly Finding[]): FindingGroup[] {
-  const groups = new Map<string, { first: Finding; count: number; lines: Set<number>; severity: string }>();
-  for (const finding of dedupe(findings)) {
-    const group = groups.get(finding.antipattern);
-    if (!group) {
-      groups.set(finding.antipattern, {
-        first: finding,
-        count: 1,
-        lines: new Set(finding.line ? [finding.line] : []),
-        severity: finding.severity
-      });
-      continue;
-    }
-    group.count++;
-    if (finding.line) group.lines.add(finding.line);
-    if (rank(finding.severity) < rank(group.severity)) group.severity = finding.severity;
-  }
-  return [...groups.values()]
-    .map(({ first, count, lines, severity }) => ({
-      antipattern: first.antipattern,
-      name: first.name,
-      severity,
-      count,
-      lines: [...lines].sort((a, b) => a - b),
-      ...(first.snippet ? { snippet: trim(first.snippet) } : {})
-    }))
-    .sort((a, b) => rank(a.severity) - rank(b.severity) || b.count - a.count);
-}
-
-function trim(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > SNIPPET_LIMIT ? `${flat.slice(0, SNIPPET_LIMIT - 1)}…` : flat;
-}
-
-/** One line per group: severity, name, rule, count, lines and an example. */
-export function formatGroup(group: FindingGroup): string {
-  const shown = group.lines.slice(0, LINES_LISTED);
-  const lines = shown.length
-    ? `, line${shown.length === 1 ? '' : 's'} ${shown.join(', ')}${group.lines.length > shown.length ? '…' : ''}`
-    : '';
-  const count = group.count > 1 ? ` ×${group.count}` : '';
-  return `[${group.severity}] ${group.name} (${group.antipattern})${count}${lines}${group.snippet ? `: ${group.snippet}` : ''}`;
-}
-
-/** The lines listed for an artboard's findings: at most `limit` groups, then how many more. */
-export function formatFindings(findings: readonly Finding[], limit = FINDINGS_LIMIT): string[] {
-  const groups = groupFindings(findings);
-  const lines = groups.slice(0, limit).map(formatGroup);
-  if (groups.length > limit) lines.push(`…and ${groups.length - limit} more kinds`);
-  return lines;
 }
 
 /** How a run ended: findings per file (absolute path), or why it gave none. */

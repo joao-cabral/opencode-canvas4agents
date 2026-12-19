@@ -1,6 +1,6 @@
 # opencode-canvas4agents
 
-OpenCode V2 plugin: an editable design canvas where the user and the agent work on the same HTML artboards. The canvas files, the `canvas_*` tools and the Studio come from the canvas4agents packages (`@canvas4agents/workspace`, `canvas4agents/agent`, `@canvas4agents/studio`, `@canvas4agents/mcp`, pinned together at one exact version); this repo is the OpenCode glue, the window part and the design check. User docs live in `README.md`; architecture and the reasons behind it live in `CONTRIBUTING.md`. Where docs and code disagree, the code wins.
+OpenCode V2 plugin: an editable design canvas where the user and the agent work on the same HTML artboards. The canvas files, the `canvas_*` tools and the Studio come from the canvas4agents packages (`@canvas4agents/workspace`, `canvas4agents/agent`, `@canvas4agents/studio`, `@canvas4agents/mcp`, pinned together at one exact version); this repo is the OpenCode glue, the window part and the design check's detector. User docs live in `README.md`; architecture and the reasons behind it live in `CONTRIBUTING.md`. Where docs and code disagree, the code wins.
 
 ## Boundaries
 
@@ -14,14 +14,14 @@ OpenCode V2 plugin: an editable design canvas where the user and the agent work 
 
 ## Invariants
 
-- The studio, the live hub, the workspace, the activity, the drafts, the design check and the message queue exist once per process, on `globalThis` (`src/studio.ts`). A plugin reload swaps the HTTP handler and keeps the port; an object that is not an instance of the current class is rebuilt.
+- The studio, the live hub, the workspace, the activity, the drafts, the design check, its findings and the message queue exist once per process, on `globalThis` (`src/studio.ts`). A plugin reload swaps the HTTP handler and keeps the port; an object that is not an instance of the current class is rebuilt.
 - The studio listens on `127.0.0.1` only.
 - Studio messages reach the window through the bridge (`window.opencode.postMessage`) when the page has it, else through `POST /api/message` and the `take` RPC. Never through RPC events: those reach only a window showing a session of the same folder.
 - A canvas is files under the configured designs folder of the session's folder (`files.json`, `files/<slug>/`, `.trash/`), read and written by `@canvas4agents/workspace`, which also moves the older layouts. Plugin storage holds only the list of folders with a canvas.
-- While the Studio shows a canvas it is the source of truth: tools write through the live hub at `baseVersion`, and the file only after the Studio applied the write. Otherwise the files are, with the same version check. The Studio's live collections are named by file slug only, so a file is live only while the Studio shows its project (`scopedProject`).
+- While the Studio shows a canvas it is the source of truth: tools write through the live hub at `baseVersion`, and the file only after the Studio applied the write. Otherwise the files are, with the same version check. One live hub serves every project: the tools see it through `hub.forProject(key)` (`ToolProject.key`), so another folder's file of the same slug is never taken for this one's.
 - The studio's changing routes (`POST`, `PUT`, `DELETE`) refuse other origins, and every route refuses other `host` names.
 - Invalid options fall back to defaults with a warning; the plugin never throws on them.
-- The window half (`gui/`) is CommonJS without a build and imports no Node.js built-ins. The Studio (`studio/`, `@canvas4agents/studio` with the plugin's host adapter, page zoom shell and Design menu) is built with Vite; only `studio/dist` is published.
+- The window half (`gui/`) is CommonJS without a build and imports no Node.js built-ins. The Studio (`studio/`, `@canvas4agents/studio` with the plugin's host adapter and page zoom shell) is built with Vite; only `studio/dist` is published.
 
 ## Verification
 

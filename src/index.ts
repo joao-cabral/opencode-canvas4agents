@@ -12,7 +12,6 @@ import {
   canvasFor,
   designOf,
   draftsOf,
-  isShown,
   runtime,
   SKILL_FILE,
   startStudio,
@@ -53,7 +52,7 @@ export default Plugin.define({
       index: async (input) => {
         const { directory } = (input ?? {}) as { directory?: string };
         const shown = await canvasFor(state, directory, canvas);
-        const live = isShown(state, shown) ? state.hub?.shown : undefined;
+        const live = state.hub?.forProject(shown.key).shown;
         return projectIndex(shown, {
           ...(live ? { shown: live } : {}),
           busy: activityOf(state).status(shown.key).busy

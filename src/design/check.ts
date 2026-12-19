@@ -1,37 +1,22 @@
-// The design check of written artboards and what it found last, kept once per process. No host
-// APIs here: a host gives it the artboards' HTML and a folder to run in, and reads the results.
+// The design check of written artboards, once per process: runs the detector on the HTML just
+// written and returns its findings as the core's `DesignFinding` (the core places them on elements,
+// lists them in the tool result and keeps the latest for the Studio). No host APIs here.
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import type { CheckedArtboard, DesignFinding, DesignSeverity } from 'canvas4agents/agent';
 import {
   type DesignCheckSetting,
   type DetectResult,
+  dedupe,
   type Finding,
   findDetector,
-  formatFindings,
-  groupFindings,
   type LookupDeps,
   type RunOptions,
   runDetector
 } from './detector.js';
 import { findSkill } from './skills.js';
-
-/** What the check found on one artboard the last time it ran there. */
-export interface ArtboardCheck {
-  /** Findings after removing repeats. */
-  readonly count: number;
-  /** The formatted groups (detector.ts `formatFindings`). */
-  readonly lines: readonly string[];
-  readonly at: number;
-}
-
-/** An artboard to check: `key` names it in the results (a file key and the artboard id). */
-export interface CheckInput {
-  readonly key: string;
-  readonly name: string;
-  readonly html: string;
-}
 
 /** The design skills found for a project folder. */
 export interface DesignTools {
@@ -39,8 +24,6 @@ export interface DesignTools {
   readonly craft: boolean;
 }
 
-/** Results kept at most; the oldest go first. */
-const RESULTS_LIMIT = 500;
 /** How long a skills lookup is reused, in ms. */
 const TOOLS_TTL_MS = 60_000;
 
@@ -66,7 +49,6 @@ export class DesignCheck {
   /** The detector found for the setting: undefined before the lookup, null when none. */
   #detector: string | null | undefined;
   readonly #logged = new Set<string>();
-  readonly #results = new Map<string, ArtboardCheck>();
   readonly #tools = new Map<string, { at: number; tools: DesignTools }>();
   readonly #deps: DesignCheckDeps;
   #log: ((message: string) => void) | undefined;
@@ -128,13 +110,10 @@ export class DesignCheck {
   }
 
   /**
-   * Checks the artboards and keeps the results by their keys. Undefined when the check is off, has
-   * no detector or failed (logged once per reason): a check never fails the caller.
+   * The findings on the artboards just written. Undefined when the check is off, has no detector
+   * or failed (logged once per reason): a check never fails the caller.
    */
-  async check(
-    cwd: string,
-    artboards: readonly CheckInput[]
-  ): Promise<Map<string, ArtboardCheck> | undefined> {
+  async check(cwd: string, artboards: readonly CheckedArtboard[]): Promise<DesignFinding[] | undefined> {
     const detector = this.detector();
     if (!detector || !artboards.length) return undefined;
     let folder: string | undefined;
@@ -142,7 +121,7 @@ export class DesignCheck {
       // A copy of the HTML just written: with the Studio open, the file on disk follows a moment later.
       folder = await realpath(await mkdtemp(path.join(tmpdir(), 'c4a-check-')));
       const files = artboards.map((artboard, index) =>
-        path.join(folder as string, `${index + 1}-${safeName(artboard.name)}.html`)
+        path.join(folder as string, `${index + 1}-${safeName(artboard.id)}.html`)
       );
       await Promise.all(files.map((file, index) => writeFile(file, artboards[index]?.html ?? '')));
       const run = this.#deps.run ?? runDetector;
@@ -151,37 +130,14 @@ export class DesignCheck {
         this.#once(`design check skipped: ${result.error}`);
         return undefined;
       }
-      const checks = new Map<string, ArtboardCheck>();
-      artboards.forEach((artboard, index) => {
-        const file = files[index] as string;
-        const findings = findingsOf(result.findings, file);
-        const check = {
-          count: groupFindings(findings).reduce((sum, group) => sum + group.count, 0),
-          lines: formatFindings(findings),
-          at: this.#now()
-        };
-        checks.set(artboard.key, check);
-        this.#keep(artboard.key, check);
-      });
-      return checks;
+      return artboards.flatMap((artboard, index) =>
+        designFindings(findingsOf(result.findings, files[index] as string), artboard.file.slug, artboard.id)
+      );
     } catch (error) {
       this.#once(`design check skipped: ${String(error)}`);
       return undefined;
     } finally {
       if (folder) await rm(folder, { recursive: true, force: true }).catch(() => {});
-    }
-  }
-
-  /** The latest result of an artboard. */
-  result(key: string): ArtboardCheck | undefined {
-    return this.#results.get(key);
-  }
-
-  #keep(key: string, check: ArtboardCheck) {
-    this.#results.delete(key);
-    this.#results.set(key, check);
-    while (this.#results.size > RESULTS_LIMIT) {
-      this.#results.delete(this.#results.keys().next().value as string);
     }
   }
 
@@ -214,20 +170,38 @@ function safeName(name: string): string {
   );
 }
 
-/**
- * The lines a tool result gets for its checked artboards (`label` names each, such as its qualified
- * id): nothing when all are clean, else a header and each artboard's groups.
- */
-export function checkReport(checked: readonly { label: string; check: ArtboardCheck }[]): string[] {
-  const dirty = checked.filter((entry) => entry.check.count > 0);
-  if (!dirty.length) return [];
-  const total = dirty.reduce((sum, entry) => sum + entry.check.count, 0);
-  const lines = [
-    `Design check (Impeccable detect): ${total} finding${total === 1 ? '' : 's'}. Fix them with canvas_apply unless the brief or the user wants it so; line numbers are in the artboard's HTML.`
-  ];
-  for (const entry of dirty) {
-    if (checked.length > 1) lines.push(`${entry.label}:`);
-    lines.push(...entry.check.lines.map((line) => `- ${line}`));
-  }
-  return lines;
+const SEVERITIES: Record<string, DesignSeverity> = {
+  error: 'error',
+  critical: 'error',
+  high: 'error',
+  warning: 'warning',
+  medium: 'warning',
+  low: 'info',
+  info: 'info',
+  advisory: 'info'
+};
+const RANK: Record<DesignSeverity, number> = { error: 0, warning: 1, info: 2 };
+const SNIPPET_LIMIT = 120;
+
+/** The detector's findings on one artboard as the core takes them, most severe first. */
+export function designFindings(
+  findings: readonly Finding[],
+  file: string,
+  artboard: string
+): DesignFinding[] {
+  return dedupe(findings)
+    .map((finding): DesignFinding => {
+      const snippet = finding.snippet?.replace(/\s+/g, ' ').trim();
+      return {
+        file,
+        artboard,
+        rule: finding.antipattern,
+        severity: SEVERITIES[finding.severity.toLowerCase()] ?? 'warning',
+        message: snippet
+          ? `${finding.name}: ${snippet.length > SNIPPET_LIMIT ? `${snippet.slice(0, SNIPPET_LIMIT - 1)}…` : snippet}`
+          : finding.name,
+        ...(finding.line ? { line: finding.line } : {})
+      };
+    })
+    .sort((a, b) => RANK[a.severity] - RANK[b.severity]);
 }

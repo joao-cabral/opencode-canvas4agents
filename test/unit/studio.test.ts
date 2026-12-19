@@ -11,11 +11,10 @@ import { after, before, describe, it } from 'node:test';
 import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
-  designKey,
   designOf,
   enqueue,
+  findingsOf,
   INBOX_LIMIT,
-  isShown,
   type Runtime,
   runtime,
   STUDIO_ROOT,
@@ -84,23 +83,11 @@ describe('studio server', () => {
     const listed = JSON.parse((await call('GET', '/api/state')).body);
     assert.equal(typeof listed.hubPort, 'number');
     assert.deepEqual(
-      listed.canvases.map((entry: { key: string }) => entry.key),
+      listed.projects.map((entry: { key: string }) => entry.key),
       [project.key]
     );
     assert.equal(studioUrl(state, project.key), `${state.url}?canvas=${project.key}`);
     assert.equal(studioUrl(state, project.key, 'main'), `${state.url}?canvas=${project.key}&file=main`);
-  });
-
-  it('notes the project the Studio asks for, which its live session shows', async () => {
-    const other = state.workspace.open(path.join(root, 'other'));
-    await call('GET', `/api/state?canvas=${other.key}`);
-    assert.equal(state.shown, other.key);
-    await call('GET', '/api/state');
-    assert.equal(state.shown, other.key);
-    await call('GET', `/api/state?canvas=${project.key}`);
-    assert.equal(state.shown, project.key);
-    // Shown only while the Studio is connected to the hub.
-    assert.equal(isShown(state, project), false);
   });
 
   it("shows the session folder's canvas, else the one with artboards that changed last", async () => {
@@ -113,18 +100,29 @@ describe('studio server', () => {
     assert.equal((await canvasFor(empty, undefined, fallback)).key, fallback.key);
   });
 
-  it('answers the Design menu: names, design skills and the latest findings', async () => {
+  it("gives the Studio each artboard's latest design-check findings", async () => {
+    const finding = {
+      file: 'main',
+      artboard: 'home',
+      rule: 'small-text',
+      severity: 'warning' as const,
+      message: 'Small text',
+      nodeId: '0'
+    };
+    findingsOf(state).set(project.key, 'main', ['home'], [finding]);
+    const listed = JSON.parse((await call('GET', `/api/state?project=${project.key}`)).body);
+    assert.deepEqual(listed.projects[0].findings, { home: [finding] });
+    findingsOf(state).set(project.key, 'main', ['home'], []);
+  });
+
+  it('answers the design skills of a project, for the Design menu', async () => {
     designOf(state).configure('off');
-    const answer = await call('GET', `/api/design/${canvas.key}`);
+    const answer = await call('GET', `/api/skills/${project.key}`);
     assert.equal(answer.status, 200);
-    const design = JSON.parse(answer.body);
-    assert.equal(design.project, project.name);
-    assert.deepEqual(design.names, { home: 'Home' });
-    assert.deepEqual(design.checks, {});
-    assert.equal(typeof design.impeccable, 'boolean');
-    assert.equal(typeof design.craft, 'boolean');
-    assert.equal(designKey(canvas, 'home'), `${canvas.key}:home`);
-    assert.equal((await call('GET', '/api/design/000000000000')).status, 404);
+    const skills = JSON.parse(answer.body);
+    assert.equal(typeof skills.impeccable, 'boolean');
+    assert.equal(typeof skills.craft, 'boolean');
+    assert.equal((await call('GET', '/api/skills/000000000000')).status, 404);
   });
 
   it('refuses changes from other origins and requests for other host names', async () => {
@@ -142,7 +140,7 @@ describe('studio server', () => {
     const port = new URL(state.url ?? '').port;
     assert.equal((await call('GET', '/api/state', { host: `rebound.example:${port}` })).status, 421);
     assert.equal(
-      (await call('GET', `/api/design/${canvas.key}`, { host: `rebound.example:${port}` })).status,
+      (await call('GET', `/api/skills/${project.key}`, { host: `rebound.example:${port}` })).status,
       421
     );
   });
@@ -172,7 +170,14 @@ describe('runtime', () => {
     const scope = globalThis as Record<symbol, unknown>;
     const saved = scope[key];
     try {
-      scope[key] = { workspace: { stale: true }, inbox: ['kept'], drafts: {}, activity: {}, design: {} };
+      scope[key] = {
+        workspace: { stale: true },
+        inbox: ['kept'],
+        drafts: {},
+        activity: {},
+        design: {},
+        findings: {}
+      };
       const fresh = runtime('designs');
       assert.ok(fresh.workspace instanceof Workspace);
       assert.equal(fresh.workspace.folder, 'designs');
@@ -180,6 +185,7 @@ describe('runtime', () => {
       assert.equal(fresh.drafts, undefined);
       assert.equal(fresh.activity, undefined);
       assert.equal(fresh.design, undefined);
+      assert.equal(fresh.findings, undefined);
     } finally {
       scope[key] = saved;
     }

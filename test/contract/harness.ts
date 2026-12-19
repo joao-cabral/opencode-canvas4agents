@@ -39,6 +39,9 @@ export async function startHost(config: Record<string, unknown> = {}): Promise<H
     cwd: project,
     env: {
       ...process.env,
+      // Skills the user installed (~/.agents/skills, ~/.claude/skills) would win over the plugin's.
+      HOME: root,
+      USERPROFILE: root,
       XDG_CONFIG_HOME: path.join(root, 'config'),
       XDG_DATA_HOME: path.join(root, 'data'),
       XDG_STATE_HOME: path.join(root, 'state'),

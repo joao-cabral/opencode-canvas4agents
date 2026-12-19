@@ -1,4 +1,4 @@
-/* The page around the Studio: the shell (page-zoom.ts), the debug overlay and the Design menu.
+/* The page around the Studio: the shell (page-zoom.ts) and the debug overlay.
    The Studio's own styles come from canvas4agents and @canvas4agents/studio. */
 html,
 body,
@@ -46,52 +46,4 @@ body {
     monospace;
   white-space: pre;
   pointer-events: none;
-}
-
-/* The Design menu and the findings badge (design.tsx). */
-.studio-design-menu {
-  width: 248px;
-}
-
-.studio-design-menu .c4a-menu-item {
-  padding-top: 5px;
-  padding-bottom: 5px;
-}
-
-.studio-design-item {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-align: left;
-}
-
-.studio-design-hint {
-  color: var(--c4a-fg-muted);
-  font-size: 11px;
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.studio-design-note {
-  margin: 4px 0 0;
-  padding: 6px 8px 2px;
-  border-top: 1px solid var(--c4a-border);
-  color: var(--c4a-fg-muted);
-  font-size: 11px;
-}
-
-.studio-findings {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-color: color-mix(in srgb, #f59e0b 55%, transparent);
-  color: #fbbf24;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-findings-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
