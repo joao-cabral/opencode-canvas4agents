@@ -157,6 +157,25 @@ describe('tool input events', () => {
     );
   });
 
+  it('open the Studio only for the session whose agent created artboards', async () => {
+    // The first test's prompt: its `canvas` events (input started, then created) name its session.
+    const opened = await eventually(async () => {
+      const found = hostEvents.filter(
+        (e) => (e.data as { type?: string }).type === 'rpc.canvas4agents.canvas'
+      );
+      return found.length >= 2 ? found : undefined;
+    });
+    for (const event of opened) {
+      const payload = (event.data as { data: { data?: unknown } }).data;
+      const data = ((payload as { data?: unknown }).data ?? payload) as {
+        sessionID?: string;
+        directory?: string;
+      };
+      assert.match(data.sessionID ?? '', /^ses/);
+      assert.equal(data.directory, host.project);
+    }
+  });
+
   it('tell the window the canvas changed, and list the new artboard in its index', async () => {
     // The first test made "Probe page": its end event and the turn's status go out as `changed`.
     const changed = await eventually(async () =>

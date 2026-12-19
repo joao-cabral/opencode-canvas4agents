@@ -279,9 +279,33 @@ module.exports = plugin.defineWindow((ctx) => {
     })
   }
 
+  /** The session and folder on screen. */
+  function routed() {
+    try {
+      if (routes) {
+        const route = App.Route()
+        return { sessionId: host.routeSession(route), directory: host.routeDirectory(route) }
+      }
+      const session = Sessions.Routed()
+      return { sessionId: (session && session.id) || "", directory: sessionDirectory() }
+    } catch (_error) {
+      return { sessionId: "", directory: "" }
+    }
+  }
+
+  // Scoped to the session whose agent asked (host.canvasEventAction).
   Server.OnEvent(host.CANVAS_EVENT).Connect((event) => {
     const data = host.eventData(event)
-    task.spawn(() => open(data && data.url))
+    const action = host.canvasEventAction(data, routed())
+    if (action === "open") {
+      task.spawn(() => open(data && data.url))
+      return
+    }
+    try {
+      Layout.OpenPanel("studio", { sessionId: data.sessionID, background: true })
+    } catch (error) {
+      console.warn(`[canvas4agents] could not open the studio for another session: ${error}`)
+    }
   })
 
   // The agent wrote on a canvas, or a turn that used it started or ended.

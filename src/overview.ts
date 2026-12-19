@@ -80,3 +80,30 @@ export function changes(message: ActivityMessage): boolean {
   const { event } = message;
   return event.phase === 'end' && event.ok === true && (event.action === 'create' || event.action === 'edit');
 }
+
+/** The `canvas` RPC event's payload (rpc.ts). */
+export type CanvasEvent = {
+  readonly key: string;
+  readonly name: string;
+  readonly url: string;
+  readonly artboards: string[];
+  /** The session whose agent asked for the Studio: the window opens it only on that session. */
+  readonly sessionID?: string;
+  readonly directory?: string;
+};
+
+/** The `canvas` event for `project` at `url`, scoped to `sessionID` when it is known. */
+export function canvasEvent(
+  project: Pick<Project, 'key' | 'name' | 'directory'>,
+  url: string,
+  artboards: readonly { id: string }[],
+  sessionID?: string
+): CanvasEvent {
+  return {
+    key: project.key,
+    name: project.name,
+    url,
+    artboards: artboards.map((artboard) => artboard.id),
+    ...(sessionID ? { sessionID, directory: project.directory } : {})
+  };
+}

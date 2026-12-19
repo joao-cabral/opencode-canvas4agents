@@ -5,7 +5,7 @@ import { isUntested, TESTED_UP_TO } from './host/compat.js';
 import { ABORTED, DIRECTORIES_KEY, DRAFT_EVENTS, PLUGIN_ID, SKILL_ID, TURN_EVENTS } from './host/server.js';
 import { liveFile } from './live.js';
 import { parseOptions } from './options.js';
-import { CHANGED_DELAY_MS, canvasIndex, changes } from './overview.js';
+import { CHANGED_DELAY_MS, canvasEvent, canvasIndex, changes } from './overview.js';
 import { Canvas as CanvasRpc } from './rpc.js';
 import {
   activityOf,
@@ -78,13 +78,11 @@ export default Plugin.define({
         remember: async () => {
           await remember();
         },
-        open: async (file, artboards = []) => {
-          await rpc.events.emit('canvas', {
-            key: canvas.key,
-            name: canvas.name,
-            url: studioUrl(state, canvas.key, file.slug),
-            artboards: artboards.map((artboard) => artboard.id)
-          });
+        open: async (file, artboards = [], sessionID) => {
+          await rpc.events.emit(
+            'canvas',
+            canvasEvent(canvas, studioUrl(state, canvas.key, file.slug), artboards, sessionID)
+          );
         }
       });
     });
@@ -150,12 +148,7 @@ export default Plugin.define({
               // The window opens the Studio on the canvas now, not once the page is written.
               if (target === canvas) {
                 void rpc.events
-                  .emit('canvas', {
-                    key: canvas.key,
-                    name: canvas.name,
-                    url: studioUrl(state, canvas.key),
-                    artboards: []
-                  })
+                  .emit('canvas', canvasEvent(canvas, studioUrl(state, canvas.key), [], event.data.sessionID))
                   .catch(() => {});
               }
               break;

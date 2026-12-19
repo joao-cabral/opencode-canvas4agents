@@ -42,6 +42,7 @@ const state: Runtime = { canvases: new Canvases('designs'), inbox: [], design };
 const project = state.canvases.open(root);
 const tools = new Map<string, Info>();
 const opened: string[][] = [];
+const openedFor: (string | undefined)[] = [];
 let remembered = 0;
 /** The file "Main", where artboards go by default. */
 const main = () => {
@@ -63,7 +64,8 @@ addTools(
   {
     state,
     project,
-    open: async (file, artboards = []) => {
+    open: async (file, artboards = [], sessionID) => {
+      openedFor.push(sessionID);
       opened.push(artboards.map((artboard) => `${file.slug}:${artboard.id}`));
     },
     remember: async () => {
@@ -143,6 +145,8 @@ describe('canvas tools without the studio', () => {
         Promise.reject()
     );
     off();
+    // The Studio opens for the session whose agent created the artboards.
+    assert.equal(openedFor.at(-1), 's');
     const created = sent.find((draft) => draft.call === 'call_ok' && draft.state === 'created');
     assert.deepEqual(created?.ids, ['draft-page']);
     assert.equal((created as { file?: string } | undefined)?.file, 'main');

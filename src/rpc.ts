@@ -104,7 +104,8 @@ export const Canvas = Rpc.define({
   events: {
     /**
      * Artboards were created, or a tool needs the studio on a canvas: the window opens the studio
-     * on `url`.
+     * on `url` when `sessionID` (the session whose agent did it) is the one on screen. Without
+     * `sessionID` (an older server part) the window opens it as before.
      */
     canvas: {
       schema: {
@@ -113,7 +114,9 @@ export const Canvas = Rpc.define({
           key: { type: 'string' },
           name: { type: 'string' },
           url: { type: 'string' },
-          artboards: { type: 'array', items: { type: 'string' } }
+          artboards: { type: 'array', items: { type: 'string' } },
+          sessionID: { type: 'string' },
+          directory: { type: 'string' }
         },
         required: ['key', 'name', 'url', 'artboards'],
         additionalProperties: false

@@ -164,3 +164,29 @@ exports.canvasOf = (url) => {
   const match = /[?&]canvas=([0-9a-f]{12})(?:&|$)/.exec(url || "")
   return match ? match[1] : null
 }
+
+/** The session of a route, or "" (a draft, Home, Settings, or no route). */
+exports.routeSession = (route) => (route && typeof route.sessionId === "string" ? route.sessionId : "")
+
+/**
+ * What the window does with a `canvas` event (the agent created artboards, or a tool needs the
+ * Studio). `routed` is the session and folder on screen.
+ *
+ * - "open": the event's session is on screen, or the event names no session (a server part
+ *   before session scoping): open the Studio on the event's canvas, as before.
+ * - "background": another session's agent asked. The panel never opens by itself on the session
+ *   on screen, and the window's single Studio embed never switches to a canvas the routed
+ *   session's folder does not own. The Studio tab opens in the background on the event's session
+ *   (`Layout.OpenPanel` `{ sessionId, background }`, contract 1.22); going there, the Studio
+ *   follows that session's folder. When both sessions share the folder, the embed on screen
+ *   already shows that canvas, which belongs to the project, and its live updates keep flowing.
+ *
+ * Assumed from the types, not yet observed: `background` opens the tab without selecting it or
+ * routing to that session.
+ */
+exports.canvasEventAction = (data, routed) => {
+  const sessionID = data && typeof data.sessionID === "string" ? data.sessionID : ""
+  if (!sessionID) return "open"
+  if (routed && routed.sessionId === sessionID) return "open"
+  return "background"
+}
