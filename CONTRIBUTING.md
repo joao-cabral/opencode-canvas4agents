@@ -15,7 +15,7 @@ npm install --prefix /tmp/opencode @opencode/cli@$(node -p "require('./package.j
 OPENCODE_BIN=/tmp/opencode/node_modules/@opencode/cli/bin/opencode.exe pnpm test:contract
 
 # Or the CLI bundled with OpenCode Desktop on macOS, while Desktop is still on the pinned version
-OPENCODE_BIN="$(echo "$HOME/Library/Application Support/rune-opencode.stable/cli/"2.6.4-*/opencode-cli)" pnpm test:contract
+OPENCODE_BIN="$(echo "$HOME/Library/Application Support/rune-opencode.stable/cli/"2.6.5-*/opencode-cli)" pnpm test:contract
 ```
 
 The contract server runs with its own `HOME` and XDG folders, so skills and config installed for the user do not change what it lists.
