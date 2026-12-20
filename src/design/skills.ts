@@ -29,7 +29,7 @@ export interface SkillFile {
   readonly description: string;
   /** Absolute path of SKILL.md. */
   readonly path: string;
-  /** The body after the frontmatter, with `{{SKILL_DIR}}` replaced by the skill's folder. */
+  /** The body after the frontmatter. */
   readonly content: string;
 }
 
@@ -46,7 +46,7 @@ export function parseSkill(file: string, text: string): SkillFile {
   const description = field('description');
   if (!name || !description) throw new Error(`${file} needs a name and a description`);
   const body = normalized.slice(front[0].length).trim();
-  return { name, description, path: file, content: body.replaceAll('{{SKILL_DIR}}', path.dirname(file)) };
+  return { name, description, path: file, content: body };
 }
 
 export async function loadSkill(file: string): Promise<SkillFile> {

@@ -2,7 +2,7 @@
 
 Design with your agent in OpenCode. Every page and component the agent creates becomes an artboard on an editable canvas in a Studio panel. You select, edit and comment on the artboards by hand, the agent sees and edits the same canvas live, and neither overwrites the other's changes.
 
-Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents).
+Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents): the canvas, the tools and the Studio come from its packages, and this plugin connects them to OpenCode.
 
 > Early preview. It needs OpenCode 2.6.4 or newer, and the Studio panel uses OpenCode Desktop's experimental GUI plugin API.
 
@@ -45,7 +45,7 @@ A project can hold several canvas files, such as "Landing", "Dashboard" and "Onb
 
 ### Proposals
 
-When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back (while the panel's server runs). Set the `proposals` option to `1` for a single design unless you ask for options.
+When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back; the last 20 removals are kept in `.opencode/designs/.trash/`. Set the `proposals` option to `1` for a single design unless you ask for options.
 
 ### Project components
 
@@ -62,11 +62,11 @@ Two third-party agent skills work well with the canvas. They are optional and no
 - [Craft](https://github.com/diego3g/craft) (MIT): a design workflow (brief, states, options, self-check) that writes `DESIGN.md` with its `craft-setup` skill.
 - [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0): design commands (polish, critique, audit, bolder, quieter and more) and a detector of UI anti-patterns.
 
-The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with nothing to install: it tells the agent to read the brief, maps Craft's steps to the canvas tools (an adapter for Craft, since Craft's own adapters target other design tools) and says how to run Impeccable's commands on an artboard. To use it outside this plugin, copy `skills/canvas4agents-design` from the package into a skills folder, such as `~/.agents/skills/`.
+The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with nothing to install: it tells the agent to read the brief, maps Craft's steps to the canvas tools (an adapter for Craft, since Craft's own adapters target other design tools) and says how to run Impeccable's commands on an artboard. The skill ships with `@canvas4agents/mcp`; to use it outside this plugin, run `npx @canvas4agents/mcp install-skill` (it prints where the skill goes, or copies it with `--claude`, `--codex` or `--dir <folder>`).
 
 **Design menu.** Each artboard's header (and the page view's) has **Design**: Polish, Critique, Audit, Bolder or Quieter adds a note to your message asking the agent for that pass on the artboard, as `/impeccable <command>` when Impeccable is installed and as a plain request otherwise.
 
-**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…) grouped by rule, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to ask the agent to fix them. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
+**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), each on the element it is about, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see them (a finding selects its element) and to ask the agent to fix them. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
 
 ### Drafting with components
 
@@ -86,6 +86,7 @@ Each project keeps its canvas files in `.opencode/designs/`:
 
 - `files.json`: the canvas files (names and order) and the one the Studio showed last.
 - `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order and widths) and `comments.json` (the comments).
+- `.trash/`: the proposals **Keep this** removed, for **Undo** (the last 20).
 
 You can edit the files with any editor; the Studio picks up the change. A canvas made by an earlier version (artboards directly in `.opencode/designs/`, and boards of the `<board>/<variation>.html` layout) moves into the file "Main" the first time it is opened, with its groups, widths and comments; boards of the old layout show up as groups.
 

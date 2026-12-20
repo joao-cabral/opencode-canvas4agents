@@ -3,12 +3,11 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { designFindings } from '../../src/design/check.js';
 import {
   dedupe,
   type Finding,
   findDetector,
-  formatFindings,
-  groupFindings,
   type LookupDeps,
   parseFindings,
   runDetector
@@ -81,47 +80,35 @@ describe('parseFindings', () => {
   });
 });
 
-describe('grouping and formatting', () => {
+describe('findings for the core', () => {
   it('drops repeats of the same rule, line and snippet', () => {
     assert.equal(dedupe([finding(), finding(), finding({ line: 11 })]).length, 2);
   });
 
-  it('groups by rule, most severe and most frequent first, with sorted lines', () => {
-    const groups = groupFindings([
-      finding({ antipattern: 'small', name: 'Small text', line: 9 }),
-      finding({ antipattern: 'small', name: 'Small text', line: 4 }),
-      finding({ antipattern: 'kicker', name: 'Kicker', severity: 'advisory', line: 0 }),
-      finding({ antipattern: 'broken', name: 'Broken', severity: 'error', line: 2 }),
-      finding()
-    ]);
-    assert.deepEqual(
-      groups.map((group) => [group.antipattern, group.count, group.lines]),
+  it("become the core's findings on the artboard, most severe first, with trimmed snippets", () => {
+    const found = designFindings(
       [
-        ['broken', 1, [2]],
-        ['small', 2, [4, 9]],
-        ['low-contrast', 1, [10]],
-        ['kicker', 1, []]
+        finding({ antipattern: 'kicker', name: 'Kicker', severity: 'advisory', line: 0, snippet: '' }),
+        finding({ snippet: `long ${'x'.repeat(300)}` }),
+        finding({ antipattern: 'broken', name: 'Broken', severity: 'critical', line: 2 }),
+        finding({ antipattern: 'odd', severity: 'whatever' })
+      ],
+      'main',
+      'home'
+    );
+    assert.deepEqual(
+      found.map((entry) => [entry.rule, entry.severity, entry.line]),
+      [
+        ['broken', 'error', 2],
+        ['low-contrast', 'warning', 10],
+        ['odd', 'warning', 10],
+        ['kicker', 'info', undefined]
       ]
     );
-  });
-
-  it('formats one line per group, trims snippets and caps the groups', () => {
-    const lines = formatFindings(
-      [
-        ...[1, 2, 3, 4, 5, 6, 7].map((line) => finding({ antipattern: 'small', name: 'Small text', line })),
-        finding({ snippet: `long ${'x'.repeat(300)}` })
-      ],
-      8
-    );
-    assert.equal(lines[0], '[warning] Small text (small) ×7, lines 1, 2, 3, 4, 5…: 2.9:1 (need 4.5:1)');
-    assert.ok((lines[1]?.length ?? 0) < 200);
-    assert.match(lines[1] ?? '', /^\[warning\] Low contrast text \(low-contrast\), line 10: long x+…$/);
-    const many = formatFindings(
-      Array.from({ length: 10 }, (_, index) => finding({ antipattern: `rule-${index}` })),
-      8
-    );
-    assert.equal(many.length, 9);
-    assert.equal(many.at(-1), '…and 2 more kinds');
+    assert.ok(found.every((entry) => entry.file === 'main' && entry.artboard === 'home'));
+    assert.match(found[1]?.message ?? '', /^Low contrast text: long x+…$/);
+    assert.ok((found[1]?.message.length ?? 0) < 150);
+    assert.equal(found[3]?.message, 'Kicker');
   });
 });
 

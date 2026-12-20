@@ -114,7 +114,7 @@ describe('OpenCode host contract', () => {
     assert.deepEqual((await rpc('take')).json.output.messages, []);
   });
 
-  it('adds its design skill to the skills of the Location', async () => {
+  it('adds the design skill of @canvas4agents/mcp to the skills of the Location', async () => {
     await rpc('status');
     const skill = await eventually(async () => {
       const res = await host.request('GET', `/api/skill?${locationQuery(host.project)}`);
@@ -122,7 +122,7 @@ describe('OpenCode host contract', () => {
       return list.find((entry: { id: string }) => entry.id === SKILL_ID);
     }, 10_000);
     assert.equal(skill.name, SKILL_ID);
-    assert.match(skill.path, /skills[/\\]canvas4agents-design[/\\]SKILL\.md$/);
+    assert.match(skill.path, /@canvas4agents[/\\]mcp[/\\]skills[/\\]canvas4agents-design[/\\]SKILL\.md$/);
     assert.match(skill.description, /canvas4agents canvas/);
   });
 });

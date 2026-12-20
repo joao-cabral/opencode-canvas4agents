@@ -1,11 +1,11 @@
+import { indexChanges, projectIndex } from '@canvas4agents/workspace';
 import { Plugin } from '@opencode/plugin';
+import { CREATE_TOOL } from 'canvas4agents/agent';
 import { loadSkill, type SkillFile } from './design/skills.js';
-import { CREATE_TOOL } from './drafts.js';
 import { isUntested, TESTED_UP_TO } from './host/compat.js';
 import { ABORTED, DIRECTORIES_KEY, DRAFT_EVENTS, PLUGIN_ID, SKILL_ID, TURN_EVENTS } from './host/server.js';
-import { liveFile } from './live.js';
 import { parseOptions } from './options.js';
-import { CHANGED_DELAY_MS, canvasEvent, canvasIndex, changes } from './overview.js';
+import { CHANGED_DELAY_MS, canvasEvent } from './overview.js';
 import { Canvas as CanvasRpc } from './rpc.js';
 import {
   activityOf,
@@ -34,7 +34,7 @@ export default Plugin.define({
     const state = runtime(options.designs);
     designOf(state).configure(options.designCheck, log);
     await startStudio(state, log);
-    const canvas = state.canvases.open(ctx.location.directory);
+    const canvas = state.workspace.open(ctx.location.directory);
 
     const rpc = await ctx.rpc.register(CanvasRpc, {
       status: async (input) => {
@@ -52,9 +52,9 @@ export default Plugin.define({
       index: async (input) => {
         const { directory } = (input ?? {}) as { directory?: string };
         const shown = await canvasFor(state, directory, canvas);
-        const live = await liveFile(state.hub, shown);
-        return canvasIndex(shown, {
-          ...(live ? { shown: live.slug } : {}),
+        const live = state.hub?.forProject(shown.key).shown;
+        return projectIndex(shown, {
+          ...(live ? { shown: live } : {}),
           busy: activityOf(state).status(shown.key).busy
         });
       },
@@ -113,7 +113,7 @@ export default Plugin.define({
     // does here: an artboard written, a turn that used the canvas started or ended.
     let changing: ReturnType<typeof setTimeout> | undefined;
     const offChanged = activity.subscribe(canvas.key, (message) => {
-      if (!changes(message) || changing) return;
+      if (!indexChanges(message) || changing) return;
       changing = setTimeout(() => {
         changing = undefined;
         void rpc.events
@@ -141,8 +141,8 @@ export default Plugin.define({
             case 'session.tool.input.started': {
               if (event.data.name !== CREATE_TOOL) break;
               const directory = event.location?.directory ?? ctx.location.directory;
-              const target = state.canvases.open(directory);
-              const call = { call: event.data.id, canvas: target.key, sessionID: event.data.sessionID };
+              const target = state.workspace.open(directory);
+              const call = { call: event.data.id, project: target.key, session: event.data.sessionID };
               if (!drafts.start(owner, call)) break;
               activity.touch(target.key, event.data.sessionID);
               // The window opens the Studio on the canvas now, not once the page is written.
@@ -181,7 +181,7 @@ export default Plugin.define({
     // Folders whose artboards were all deleted are forgotten.
     const kept: string[] = [];
     for (const directory of directories) {
-      if (await state.canvases.open(directory).exists()) kept.push(directory);
+      if (await state.workspace.open(directory).exists()) kept.push(directory);
     }
     if (kept.length !== directories.length) await ctx.storage.set(DIRECTORIES_KEY, kept);
 
