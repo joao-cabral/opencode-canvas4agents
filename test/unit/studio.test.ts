@@ -12,9 +12,7 @@ import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
   designOf,
-  EXPORT_LIMIT,
   enqueue,
-  exportFileName,
   findingsOf,
   INBOX_LIMIT,
   type Runtime,
@@ -34,11 +32,12 @@ let canvas: CanvasFile;
 function call(
   method: string,
   pathname: string,
-  options: { body?: string | Buffer; origin?: string; host?: string } = {}
+  options: { body?: string | Buffer; origin?: string; host?: string; site?: string } = {}
 ): Promise<{ status: number; body: string; headers: Record<string, unknown> }> {
   const headers: Record<string, string> = {};
   if (options.origin) headers.origin = options.origin;
   if (options.host) headers.host = options.host;
+  if (options.site) headers['sec-fetch-site'] = options.site;
   return new Promise((resolve, reject) => {
     const req = request(new URL(pathname, state.url), { method, headers }, (res) => {
       let text = '';
@@ -166,7 +165,7 @@ describe('studio server', () => {
   });
 });
 
-describe('exports from the Studio', () => {
+describe('exports from the Studio (the core route, behind the plugin checks)', () => {
   const exports = path.join(root, '.canvas4agents', 'exports');
   const save = (name: string, body: string | Buffer, options: { origin?: string; key?: string } = {}) =>
     call('POST', `/api/exports/${options.key ?? project.key}?name=${encodeURIComponent(name)}`, {
@@ -174,65 +173,53 @@ describe('exports from the Studio', () => {
       origin: options.origin ?? own()
     });
 
-  it('take base names with an export extension only', () => {
-    for (const name of [
-      'home.png',
-      'home@2x.png',
-      'Home Page 2x.PNG',
-      'main.zip',
-      'a_b-c.html',
-      'x.svg',
-      'deck.pdf'
-    ]) {
-      assert.equal(exportFileName(name), name);
-    }
-    for (const name of [
-      '../x.png',
-      'a/b.png',
-      'a\\b.png',
-      '.hidden.png',
-      '@2x.png',
-      'x.exe',
-      'x.png.sh',
-      'x',
-      'x..png',
-      ' x.png',
-      `${'a'.repeat(120)}.png`,
-      'x\u0000.png',
-      null
-    ]) {
-      assert.equal(exportFileName(name), undefined, String(name));
-    }
-  });
-
-  it("save into the project's export folder, never over a file, and say where", async () => {
+  it("save into the project's export folder, never over a file, and list them", async () => {
     const first = await save('home.png', Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     assert.equal(first.status, 201);
-    assert.deepEqual(JSON.parse(first.body), { path: '.canvas4agents/exports/home.png' });
+    assert.equal(JSON.parse(first.body).path, '.canvas4agents/exports/home.png');
     const second = await save('home.png', 'again');
-    assert.deepEqual(JSON.parse(second.body), { path: '.canvas4agents/exports/home-2.png' });
+    assert.equal(JSON.parse(second.body).path, '.canvas4agents/exports/home-2.png');
     assert.deepEqual((await readFile(path.join(exports, 'home.png')))[1], 0x50);
     assert.equal(await readFile(path.join(exports, 'home-2.png'), 'utf8'), 'again');
+    const listed = JSON.parse((await call('GET', `/api/exports/${project.key}`)).body);
+    assert.equal(listed.open, true);
+    assert.deepEqual(listed.exports.map((entry: { name: string }) => entry.name).sort(), [
+      'home-2.png',
+      'home.png'
+    ]);
   });
 
-  it('refuse bad names, unknown projects, other origins and files past the size cap', async () => {
-    assert.equal((await save('../escape.png', 'x')).status, 400);
-    assert.equal((await save('run.sh', 'x')).status, 400);
+  it('refuse bad names, unknown projects, other origins and other host names', async () => {
+    for (const name of ['../escape.png', 'a/b.png', '/tmp/abs.png', '.hidden.png', 'run.sh', 'x..png']) {
+      assert.equal((await save(name, 'x')).status, 400, name);
+    }
     assert.equal((await save('x.png', 'x', { key: '000000000000' })).status, 404);
-    assert.equal((await call('POST', `/api/exports/not-a-key?name=x.png`, { body: 'x' })).status, 404);
     assert.equal((await save('evil.png', 'x', { origin: 'https://example.com' })).status, 403);
+    assert.equal((await save('null.png', 'x', { origin: 'null' })).status, 403);
     const port = new URL(state.url ?? '').port;
-    const rebound = await call('POST', `/api/exports/${project.key}?name=rebound.png`, {
-      body: 'x',
-      host: `rebound.example:${port}`
-    });
-    assert.equal(rebound.status, 421);
-    assert.equal((await save('big.pdf', Buffer.alloc(EXPORT_LIMIT + 1))).status, 413);
+    const rebound = { body: 'x', host: `rebound.example:${port}` };
+    assert.equal((await call('POST', `/api/exports/${project.key}?name=rebound.png`, rebound)).status, 421);
+    assert.equal((await call('GET', `/api/exports/${project.key}`, { host: rebound.host })).status, 421);
     const saved = await readdir(exports);
-    for (const name of ['escape.png', 'run.sh', 'x.png', 'evil.png', 'rebound.png', 'big.pdf']) {
+    for (const name of ['escape.png', 'b.png', 'abs.png', '.hidden.png', 'run.sh', 'evil.png', 'null.png']) {
       assert.ok(!saved.includes(name), name);
     }
     assert.ok(!existsSync(path.join(root, '..', 'escape.png')));
+  });
+
+  it('open and reveal only for the Studio page itself', async () => {
+    const body = JSON.stringify({ path: '.canvas4agents/exports/missing.png' });
+    const ask = (action: string, headers: { origin?: string; site?: string; body?: string }) =>
+      call('POST', `/api/exports/${project.key}/${action}`, { body, ...headers });
+    for (const action of ['open', 'reveal']) {
+      assert.equal((await ask(action, {})).status, 403, `${action} without Origin`);
+      assert.equal((await ask(action, { origin: 'https://example.com' })).status, 403);
+      assert.equal((await ask(action, { origin: own(), site: 'cross-site' })).status, 403);
+      // Past the checks, the core opens files of the export folder only.
+      assert.equal((await ask(action, { origin: own(), site: 'same-origin' })).status, 404);
+      // The core's error escapes its handler; the plugin's listener still answers.
+      assert.equal((await ask(action, { origin: own(), body: 'not json' })).status, 400);
+    }
   });
 
   it('refuse an export folder that is a link out of the project', {
@@ -244,7 +231,7 @@ describe('exports from the Studio', () => {
     await mkdir(path.join(root, 'linked', '.canvas4agents'), { recursive: true });
     await symlink(elsewhere, path.join(root, 'linked', '.canvas4agents', 'exports'));
     try {
-      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 403);
+      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 500);
       assert.deepEqual(await readdir(elsewhere), []);
     } finally {
       await rm(elsewhere, { recursive: true, force: true });

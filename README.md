@@ -66,7 +66,7 @@ The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with n
 
 **Design menu.** Each artboard's header (and the page view's) has **Design**: Polish, Critique, Audit, Bolder or Quieter adds a note to your message asking the agent for that pass on the artboard, as `/impeccable <command>` when Impeccable is installed and as a plain request otherwise.
 
-**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), one line per rule with its count and the element of the first, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several) and to ask the agent to fix them: **Fix** adds a note listing them as the tool result does, one line per rule, at most eight rules. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
+**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), one line per rule with its count and the element of the first, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several; a finding about the whole page, such as an overused font, reads "whole artboard") and to ask the agent to fix them: **Fix** adds a note listing them as the tool result does, one line per rule, at most eight rules. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
 
 ### Drafting with components
 
@@ -84,9 +84,11 @@ OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - before the Stu
 
 **Export** at the top right (Shift + Cmd/Ctrl + E), in each artboard's header and in the selection's bar saves an artboard, the selected element (optionally on a transparent background) or every artboard of the file as PNG (1x or 2x), SVG, PDF or HTML. Several artboards come as one ZIP, or as one PDF with a page per artboard. PNG, SVG and PDF are drawn from the page as the Studio shows it: images and fonts from other sites that do not allow it are left out (the status line says how many), and PDF text is not selectable.
 
-The Studio panel cannot download files, so the plugin saves them in the project, in `.canvas4agents/exports/`, and a notice at the bottom of the Studio names the file. A file of the same name is never replaced: the new one gets `-2`, `-3` and so on. In a plain browser (`pnpm studio`) the files download as usual.
+The Studio panel cannot download files, so they are saved in the project, in `.canvas4agents/exports/` (at most 100 MB each), and the status line says where ("Exported home.png in .canvas4agents/exports"). A file of the same name is never replaced: the new one gets `-2`, `-3` and so on. In a plain browser (`pnpm studio`) the files download as usual.
 
-The agent exports with `canvas_export`, into the same folder by default. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
+The agent exports with `canvas_export`, into the same folder by default and with the same rule: a second export of `home.png` is `home-2.png`. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
+
+The Export menu lists the project's 10 latest exports, yours and the agent's, newest first, with their format and age. **Open** opens one in its default app on your computer and **Reveal** shows it in its folder (Finder on macOS, Explorer on Windows; elsewhere the folder opens with `xdg-open`). Only files directly in the export folder can be opened, and only by the Studio page itself.
 
 ### Files
 
