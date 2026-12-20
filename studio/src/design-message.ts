@@ -6,10 +6,10 @@ import type { DesignFinding } from 'canvas4agents/agent';
 
 export type DesignMessage = Extract<StudioOutMessage, { type: 'design' }>;
 
-/** One finding as the fix request lists it. */
+/** One finding as the fix request lists it (the core's `findingLines` needs a parser this page lacks). */
 export function findingLine(finding: DesignFinding): string {
   const at = [
-    finding.nodeId ? `element ${finding.nodeId}` : finding.selector,
+    finding.nodeId ? `${finding.approximate ? 'around ' : ''}element ${finding.nodeId}` : finding.selector,
     finding.line ? `line ${finding.line}` : undefined
   ].filter(Boolean);
   return `[${finding.severity}] ${finding.rule}: ${finding.message}${at.length ? ` (${at.join(', ')})` : ''}`;

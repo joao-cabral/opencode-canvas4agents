@@ -61,6 +61,7 @@ describe('parseFindings', () => {
     const parsed = parseFindings(
       JSON.stringify([
         { antipattern: 'low-contrast', name: 'Low contrast', severity: 'warning', line: 3, file: '/a.html' },
+        { antipattern: 'tiny', line: 2, column: 14, snippet: '<p class="x">' },
         { name: 'no rule' },
         'text',
         { antipattern: 'x', line: 'nine' }
@@ -68,6 +69,14 @@ describe('parseFindings', () => {
     );
     assert.deepEqual(parsed, [
       { antipattern: 'low-contrast', name: 'Low contrast', severity: 'warning', file: '/a.html', line: 3 },
+      {
+        antipattern: 'tiny',
+        name: 'tiny',
+        severity: 'warning',
+        line: 2,
+        column: 14,
+        snippet: '<p class="x">'
+      },
       { antipattern: 'x', name: 'x', severity: 'warning' }
     ]);
     assert.deepEqual(parseFindings(''), []);
@@ -85,11 +94,11 @@ describe('findings for the core', () => {
     assert.equal(dedupe([finding(), finding(), finding({ line: 11 })]).length, 2);
   });
 
-  it("become the core's findings on the artboard, most severe first, with trimmed snippets", () => {
+  it("become the core's findings on the artboard, most severe first, with the snippet and column as they come", () => {
     const found = designFindings(
       [
         finding({ antipattern: 'kicker', name: 'Kicker', severity: 'advisory', line: 0, snippet: '' }),
-        finding({ snippet: `long ${'x'.repeat(300)}` }),
+        finding({ snippet: `long  ${'x'.repeat(300)}`, column: 7 }),
         finding({ antipattern: 'broken', name: 'Broken', severity: 'critical', line: 2 }),
         finding({ antipattern: 'odd', severity: 'whatever' })
       ],
@@ -106,8 +115,10 @@ describe('findings for the core', () => {
       ]
     );
     assert.ok(found.every((entry) => entry.file === 'main' && entry.artboard === 'home'));
-    assert.match(found[1]?.message ?? '', /^Low contrast text: long x+…$/);
-    assert.ok((found[1]?.message.length ?? 0) < 150);
+    const long = `long  ${'x'.repeat(300)}`;
+    assert.equal(found[1]?.message, `Low contrast text: ${long}`);
+    assert.equal(found[1]?.snippet, long);
+    assert.equal(found[1]?.column, 7);
     assert.equal(found[3]?.message, 'Kicker');
   });
 });

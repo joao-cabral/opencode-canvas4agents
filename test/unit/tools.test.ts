@@ -140,6 +140,8 @@ describe('canvas tools without the studio', () => {
       { id: 'call_1', sessionID: 'ses_a' }
     );
     assert.match(text, /main:hero-calm: Hero · Calm/);
+    // The Studio is OpenCode's panel, not an address the user opens.
+    assert.doesNotMatch(text, /link/);
     assert.deepEqual(opened.at(-1), { artboards: ['main:hero-calm', 'main:hero-loud'], sessionID: 'ses_a' });
     assert.equal(remembered, 1);
     assert.equal((await run('canvas_list')).editor, 'closed');

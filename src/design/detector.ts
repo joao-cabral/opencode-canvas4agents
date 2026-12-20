@@ -16,6 +16,7 @@ export interface Finding {
   readonly category?: string;
   readonly file?: string;
   readonly line?: number;
+  readonly column?: number;
   readonly snippet?: string;
 }
 
@@ -78,6 +79,9 @@ export function parseFindings(stdout: string): Finding[] {
         ...(typeof entry.category === 'string' ? { category: entry.category } : {}),
         ...(typeof entry.file === 'string' ? { file: entry.file } : {}),
         ...(typeof entry.line === 'number' && Number.isFinite(entry.line) ? { line: entry.line } : {}),
+        ...(typeof entry.column === 'number' && Number.isFinite(entry.column)
+          ? { column: entry.column }
+          : {}),
         ...(typeof entry.snippet === 'string' ? { snippet: entry.snippet } : {})
       }
     ];

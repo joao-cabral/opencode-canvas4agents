@@ -94,6 +94,7 @@ export function canvasTools(deps: ToolDeps, project: ToolProject, sessionID?: st
     options: {
       proposals: deps.options?.proposals ?? 2,
       editorName: EDITOR_NAME,
+      editorLink: 'none',
       briefSetup: BRIEF_SETUP,
       notes: NOTES
     }

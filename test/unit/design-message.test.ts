@@ -21,7 +21,7 @@ describe('design messages', () => {
     assert.match(noteFor(designNote({ ...base, command: 'polish' }, false)).text, /^Do a final quality pass/);
   });
 
-  it('list the findings to fix as lines, with the element they are on', () => {
+  it('list the findings to fix as lines, with the element they are on or near', () => {
     const note = noteFor(
       designNote(
         {
@@ -37,7 +37,15 @@ describe('design messages', () => {
               nodeId: '0.1',
               line: 4
             },
-            { file: 'main', artboard: 'home', rule: 'flat', severity: 'info', message: 'Flat' }
+            {
+              file: 'main',
+              artboard: 'home',
+              rule: 'flat',
+              severity: 'info',
+              message: 'Flat',
+              nodeId: '0.2',
+              approximate: true
+            }
           ]
         },
         false
@@ -46,7 +54,7 @@ describe('design messages', () => {
     assert.equal(note.title, 'Fix design check: Home');
     assert.match(
       note.text,
-      /- \[warning\] small-text: Small text: 9px \(element 0\.1, line 4\)\n- \[info\] flat: Flat\n/
+      /- \[warning\] small-text: Small text: 9px \(element 0\.1, line 4\)\n- \[info\] flat: Flat \(around element 0\.2\)\n/
     );
   });
 });

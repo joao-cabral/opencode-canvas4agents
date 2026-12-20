@@ -181,27 +181,25 @@ const SEVERITIES: Record<string, DesignSeverity> = {
   advisory: 'info'
 };
 const RANK: Record<DesignSeverity, number> = { error: 0, warning: 1, info: 2 };
-const SNIPPET_LIMIT = 120;
 
-/** The detector's findings on one artboard as the core takes them, most severe first. */
+/** The detector's findings on one artboard as the core takes them (it places them), most severe first. */
 export function designFindings(
   findings: readonly Finding[],
   file: string,
   artboard: string
 ): DesignFinding[] {
   return dedupe(findings)
-    .map((finding): DesignFinding => {
-      const snippet = finding.snippet?.replace(/\s+/g, ' ').trim();
-      return {
+    .map(
+      (finding): DesignFinding => ({
         file,
         artboard,
         rule: finding.antipattern,
         severity: SEVERITIES[finding.severity.toLowerCase()] ?? 'warning',
-        message: snippet
-          ? `${finding.name}: ${snippet.length > SNIPPET_LIMIT ? `${snippet.slice(0, SNIPPET_LIMIT - 1)}…` : snippet}`
-          : finding.name,
-        ...(finding.line ? { line: finding.line } : {})
-      };
-    })
+        message: finding.snippet ? `${finding.name}: ${finding.snippet}` : finding.name,
+        ...(finding.line ? { line: finding.line } : {}),
+        ...(finding.column ? { column: finding.column } : {}),
+        ...(finding.snippet ? { snippet: finding.snippet } : {})
+      })
+    )
     .sort((a, b) => RANK[a.severity] - RANK[b.severity]);
 }
