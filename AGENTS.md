@@ -25,7 +25,7 @@ OpenCode V2 plugin: an editable design canvas where the user and the agent work 
 
 ## Verification
 
-- Run `pnpm check` before committing. Contract tests need `OPENCODE_BIN` pointing at the CLI of the pinned version.
+- Run `pnpm check` before committing. Contract tests need the CLI of the pinned version: `OPENCODE_BIN`, else `opencode` on PATH.
 - Window changes are not covered by CI: try them in OpenCode Desktop (see CONTRIBUTING.md) and keep logic that needs no host API in modules tests can load, such as `gui/notes.js`.
 - No skipped placeholder tests or tests that repeat the implementation.
 

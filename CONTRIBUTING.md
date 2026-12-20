@@ -7,18 +7,21 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` lints, builds, typechecks and runs the unit, contract and package tests. The contract tests start a real OpenCode server, isolated in a temporary folder, and need the CLI of the pinned version. Tests of model turns use a local OpenAI-compatible mock model (`test/contract/mock-model.ts`) that streams scripted tool calls, so no paid model or network is needed:
+`pnpm check` lints, builds, typechecks and runs the unit, contract and package tests. The contract tests start a real OpenCode server, isolated in a temporary folder, and need the CLI of the pinned version (the `@opencode/plugin` pin): `OPENCODE_BIN` when it is set, else `opencode` on PATH. The first test fails with what to do when that CLI is another version. Tests of model turns use a local OpenAI-compatible mock model (`test/contract/mock-model.ts`) that streams scripted tool calls, so no paid model or network is needed:
 
 ```sh
+# `opencode` on PATH, when `opencode --version` is the pinned version
+pnpm check
+
 # The CLI from npm
 npm install --prefix /tmp/opencode @opencode/cli@$(node -p "require('./package.json').dependencies['@opencode/plugin']")
-OPENCODE_BIN=/tmp/opencode/node_modules/@opencode/cli/bin/opencode.exe pnpm test:contract
+OPENCODE_BIN=/tmp/opencode/node_modules/@opencode/cli/bin/opencode.exe pnpm check
 
-# Or the CLI bundled with OpenCode Desktop, while Desktop is still on the pinned version
-OPENCODE_BIN="<path to Desktop's opencode-cli>" pnpm test:contract
+# Or the CLI bundled with OpenCode Desktop, while Desktop is on the pinned version
+OPENCODE_BIN="<path to Desktop's opencode-cli>" pnpm check
 ```
 
-On macOS, Desktop keeps its CLI in a `cli/<version>-<arch>-<build>/opencode-cli` folder under its folder in `~/Library/Application Support`.
+On macOS, Desktop keeps its CLI at `~/Library/Application Support/<app folder>/cli/<version>-<arch>-<build>/opencode-cli`.
 
 The contract server runs with its own `HOME` and XDG folders, so skills and config installed for the user do not change what it lists.
 
@@ -157,6 +160,8 @@ It serves the built Studio on the canvas of `folder` (sample artboards in a temp
 `src/host/compat.ts` reads the tested version from the `@opencode/plugin` pin, and the server part warns once when OpenCode is a newer minor or major. `compat.yml` runs every Monday against the newest OpenCode release and opens an issue when it fails.
 
 Host assumptions live in `src/host/server.ts` (checked by `test/contract`) and `gui/host.js` (observed in OpenCode Desktop, not checked by CI).
+
+Since 2.6.6 the server can also hand a window the text of the GUI folder's files (`GET /api/plugin/gui?id=<id>&include=files`: JS, JSON and `plugin.toml`, at most 2 MiB each), for a window that cannot read the plugin from disk. A contract test checks that every `gui/*.js` and `plugin.toml` ships that way, so keep the window part in plain `.js` files.
 
 To raise the supported version: bump every `@opencode/*` pin and `effect` together, update `contract` in `gui/plugin.toml` from `node_modules/@opencode/plugin/gui-experimental/plugin.schema.json`, run `pnpm check` with the new CLI, and try the window part by hand.
 

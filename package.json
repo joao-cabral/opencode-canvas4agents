@@ -57,12 +57,12 @@
     "@canvas4agents/mcp": "0.3.0-alpha.15",
     "@canvas4agents/studio": "0.3.0-alpha.15",
     "@canvas4agents/workspace": "0.3.0-alpha.15",
-    "@opencode/plugin": "2.6.5",
+    "@opencode/plugin": "2.6.6",
     "canvas4agents": "0.3.0-alpha.15"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "@opencode/client": "2.6.5",
+    "@opencode/client": "2.6.6",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
