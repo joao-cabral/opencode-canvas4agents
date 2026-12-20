@@ -109,6 +109,7 @@ describe('registration with OpenCode', () => {
       'canvas_create',
       'canvas_describe',
       'canvas_design_context',
+      'canvas_export',
       'canvas_list',
       'canvas_read',
       'canvas_reply_comment'
@@ -122,6 +123,10 @@ describe('registration with OpenCode', () => {
     assert.match(create?.description ?? '', /craft-setup/);
     assert.match(create?.description ?? '', /design-check findings/);
     assert.match(tools.get('canvas_apply')?.description ?? '', /design-check findings/);
+    assert.match(
+      tools.get('canvas_export')?.description ?? '',
+      /need the Studio panel open[^.]*; HTML does not/
+    );
     assert.doesNotMatch(register({ proposals: 1 }).get('canvas_create')?.description ?? '', /Proposal A/);
   });
 });
@@ -221,6 +226,18 @@ describe('canvas tools without the studio', () => {
     const brief = await run('canvas_design_context');
     assert.equal(brief.design.path, path.join(root, 'DESIGN.md'));
     assert.match(brief.guidance, /Follow the project's design brief/);
+  });
+});
+
+describe('canvas_export', () => {
+  it("writes HTML into the project's export folder without the studio, and says PNG needs it", async () => {
+    const text = await run('canvas_export', { format: 'html', id: 'main:hero-calm' });
+    assert.match(text, /\.canvas4agents\/exports\/hero-calm\.html/);
+    assert.equal(
+      await readFile(path.join(root, '.canvas4agents', 'exports', 'hero-calm.html'), 'utf8'),
+      '<h1 id="t">Calm</h1>'
+    );
+    await assert.rejects(run('canvas_export', { format: 'png', id: 'main:hero-calm' }), /Studio panel/);
   });
 });
 

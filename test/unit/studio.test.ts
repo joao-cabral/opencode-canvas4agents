@@ -3,7 +3,7 @@
 // its own routes and runtime.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,9 @@ import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
   designOf,
+  EXPORT_LIMIT,
   enqueue,
+  exportFileName,
   findingsOf,
   INBOX_LIMIT,
   type Runtime,
@@ -32,7 +34,7 @@ let canvas: CanvasFile;
 function call(
   method: string,
   pathname: string,
-  options: { body?: string; origin?: string; host?: string } = {}
+  options: { body?: string | Buffer; origin?: string; host?: string } = {}
 ): Promise<{ status: number; body: string; headers: Record<string, unknown> }> {
   const headers: Record<string, string> = {};
   if (options.origin) headers.origin = options.origin;
@@ -161,6 +163,92 @@ describe('studio server', () => {
     await startStudio(state, () => {});
     assert.equal(state.url, url);
     assert.equal(state.http?.listenerCount('request'), 1);
+  });
+});
+
+describe('exports from the Studio', () => {
+  const exports = path.join(root, '.canvas4agents', 'exports');
+  const save = (name: string, body: string | Buffer, options: { origin?: string; key?: string } = {}) =>
+    call('POST', `/api/exports/${options.key ?? project.key}?name=${encodeURIComponent(name)}`, {
+      body,
+      origin: options.origin ?? own()
+    });
+
+  it('take base names with an export extension only', () => {
+    for (const name of [
+      'home.png',
+      'home@2x.png',
+      'Home Page 2x.PNG',
+      'main.zip',
+      'a_b-c.html',
+      'x.svg',
+      'deck.pdf'
+    ]) {
+      assert.equal(exportFileName(name), name);
+    }
+    for (const name of [
+      '../x.png',
+      'a/b.png',
+      'a\\b.png',
+      '.hidden.png',
+      '@2x.png',
+      'x.exe',
+      'x.png.sh',
+      'x',
+      'x..png',
+      ' x.png',
+      `${'a'.repeat(120)}.png`,
+      'x\u0000.png',
+      null
+    ]) {
+      assert.equal(exportFileName(name), undefined, String(name));
+    }
+  });
+
+  it("save into the project's export folder, never over a file, and say where", async () => {
+    const first = await save('home.png', Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    assert.equal(first.status, 201);
+    assert.deepEqual(JSON.parse(first.body), { path: '.canvas4agents/exports/home.png' });
+    const second = await save('home.png', 'again');
+    assert.deepEqual(JSON.parse(second.body), { path: '.canvas4agents/exports/home-2.png' });
+    assert.deepEqual((await readFile(path.join(exports, 'home.png')))[1], 0x50);
+    assert.equal(await readFile(path.join(exports, 'home-2.png'), 'utf8'), 'again');
+  });
+
+  it('refuse bad names, unknown projects, other origins and files past the size cap', async () => {
+    assert.equal((await save('../escape.png', 'x')).status, 400);
+    assert.equal((await save('run.sh', 'x')).status, 400);
+    assert.equal((await save('x.png', 'x', { key: '000000000000' })).status, 404);
+    assert.equal((await call('POST', `/api/exports/not-a-key?name=x.png`, { body: 'x' })).status, 404);
+    assert.equal((await save('evil.png', 'x', { origin: 'https://example.com' })).status, 403);
+    const port = new URL(state.url ?? '').port;
+    const rebound = await call('POST', `/api/exports/${project.key}?name=rebound.png`, {
+      body: 'x',
+      host: `rebound.example:${port}`
+    });
+    assert.equal(rebound.status, 421);
+    assert.equal((await save('big.pdf', Buffer.alloc(EXPORT_LIMIT + 1))).status, 413);
+    const saved = await readdir(exports);
+    for (const name of ['escape.png', 'run.sh', 'x.png', 'evil.png', 'rebound.png', 'big.pdf']) {
+      assert.ok(!saved.includes(name), name);
+    }
+    assert.ok(!existsSync(path.join(root, '..', 'escape.png')));
+  });
+
+  it('refuse an export folder that is a link out of the project', {
+    skip: process.platform === 'win32' && 'links need rights on Windows'
+  }, async () => {
+    const elsewhere = await mkdtemp(path.join(tmpdir(), 'c4a elsewhere-'));
+    const linked = state.workspace.open(path.join(root, 'linked'));
+    await linked.sync(0);
+    await mkdir(path.join(root, 'linked', '.canvas4agents'), { recursive: true });
+    await symlink(elsewhere, path.join(root, 'linked', '.canvas4agents', 'exports'));
+    try {
+      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 403);
+      assert.deepEqual(await readdir(elsewhere), []);
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
   });
 });
 

@@ -66,7 +66,7 @@ The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with n
 
 **Design menu.** Each artboard's header (and the page view's) has **Design**: Polish, Critique, Audit, Bolder or Quieter adds a note to your message asking the agent for that pass on the artboard, as `/impeccable <command>` when Impeccable is installed and as a plain request otherwise.
 
-**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), one line per rule with its count and the element of the first, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several) and to ask the agent to fix them. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
+**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), one line per rule with its count and the element of the first, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several) and to ask the agent to fix them: **Fix** adds a note listing them as the tool result does, one line per rule, at most eight rules. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
 
 ### Drafting with components
 
@@ -79,6 +79,14 @@ The agent reads the current version of an artboard before every change and chang
 The command **canvas4agents: Open studio** opens the panel at any time. The panel opens the canvas by itself, even before there are artboards, and shows the canvas of the project of the session on screen: switching to a session or a draft of another folder switches the canvas (Home and Settings keep the canvas shown). An empty canvas has **New artboard** at the top left to start by hand. The zoom keys are also commands (**canvas4agents: Zoom in**, and so on) you can bind again in Settings > Shortcuts.
 
 OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - before the Studio sees the keys. The Studio undoes that zoom, so its toolbars keep their size, and zooms the canvas by the same step instead. That page zoom stops at 500% and 25%, so after about eight steps in one direction the keys stop zooming the canvas until you go the other way; the zoom menu always works.
+
+### Export
+
+**Export** at the top right (Shift + Cmd/Ctrl + E), in each artboard's header and in the selection's bar saves an artboard, the selected element (optionally on a transparent background) or every artboard of the file as PNG (1x or 2x), SVG, PDF or HTML. Several artboards come as one ZIP, or as one PDF with a page per artboard. PNG, SVG and PDF are drawn from the page as the Studio shows it: images and fonts from other sites that do not allow it are left out (the status line says how many), and PDF text is not selectable.
+
+The Studio panel cannot download files, so the plugin saves them in the project, in `.canvas4agents/exports/`, and a notice at the bottom of the Studio names the file. A file of the same name is never replaced: the new one gets `-2`, `-3` and so on. In a plain browser (`pnpm studio`) the files download as usual.
+
+The agent exports with `canvas_export`, into the same folder by default. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
 
 ### Files
 
@@ -100,12 +108,13 @@ You can edit the files with any editor; the Studio picks up the change. A canvas
 | `canvas_describe`       | Returns a short outline with element ids                                             |
 | `canvas_apply`          | Changes part of an artboard, at the version the agent read                           |
 | `canvas_capture`        | Returns an image of an artboard as the Studio renders it                             |
+| `canvas_export`         | Saves artboards as PNG, SVG, PDF or HTML files in `.canvas4agents/exports/`          |
 | `canvas_comments`       | Lists the comments on the artboards                                                  |
 | `canvas_reply_comment`  | Replies to a comment                                                                 |
 | `canvas_components`     | Lists the project components of the Components file                                  |
 | `canvas_design_context` | Returns a summary of DESIGN.md and PRODUCT.md, and which design skills are installed |
 
-Every tool takes an optional `file` (a canvas file's name); `canvas_create` makes the file when it is new. Without it, a tool uses the file open in the Studio, else the one changed last. Artboard ids may name their file, as in `landing:home`. `canvas_capture` and `canvas_reply_comment` need the Studio panel; they open it (on the artboard's file) when it shows another.
+Every tool takes an optional `file` (a canvas file's name); `canvas_create` makes the file when it is new. Without it, a tool uses the file open in the Studio, else the one changed last. Artboard ids may name their file, as in `landing:home`. `canvas_capture`, `canvas_reply_comment` and `canvas_export` (except HTML) need the Studio panel; they open it (on the artboard's file) when it shows another.
 
 ## Options
 
