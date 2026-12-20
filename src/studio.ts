@@ -116,14 +116,9 @@ export function draftsOf(state: Runtime): DraftTracker {
 
 /** Starts the Studio and the live hub once, or swaps the running Studio over to this code. */
 export async function startStudio(state: Runtime, log: (message: string) => void): Promise<void> {
-  const handle = handler(state);
-  // The core's handler returns some routes' promises from its try block, so their errors (a bad
-  // body, an export folder linked out of the project) reject here instead of answering.
-  const listener = (req: IncomingMessage, res: ServerResponse) =>
-    void handle(req, res).catch((error: unknown) => {
-      if (!res.headersSent) json(res, error instanceof SyntaxError ? 400 : 500, { error: String(error) });
-      else res.destroy();
-    });
+  const handle = handler(state, log);
+  // The core's handler answers every request and never rejects.
+  const listener = (req: IncomingMessage, res: ServerResponse) => void handle(req, res);
   if (state.http) {
     state.http.removeAllListeners('request');
     state.http.on('request', listener);
@@ -149,7 +144,7 @@ export async function startStudio(state: Runtime, log: (message: string) => void
 }
 
 /** The request listener: the Studio's routes, with the plugin's own tried first (`routes`). */
-function handler(state: Runtime) {
+function handler(state: Runtime, log: (message: string) => void) {
   return createStudioHandler({
     workspace: state.workspace,
     hubPort: () => state.hub?.port,
@@ -162,27 +157,18 @@ function handler(state: Runtime) {
     // Open and Reveal of the Export menu's recent exports: `open`, `explorer` or `xdg-open` here.
     openExports: true,
     appRoot: STUDIO_ROOT,
-    origin: () => state.url
+    origin: () => state.url,
+    onError: (error, req) => log(`studio: ${req.method} ${req.url?.split('?')[0]} failed: ${String(error)}`)
   });
 }
 
 /**
  * The plugin's routes: `GET /api/skills/<project key>` (the design skills installed for the
  * project, which the host adapter adds to the Design menu's messages) and `POST /api/debug`
- * (temporary; from the Studio page only, written to disk only with `DEBUG_ENV`), and a stricter
- * check on the core's `POST /api/exports/<project key>/open|reveal`.
- * The core's handler has already refused other host names, and other origins for `POST`.
+ * (temporary; written to disk only with `DEBUG_ENV`). The core's handler has already refused
+ * other host names, and changes without the Studio's own `Origin`.
  */
 async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  // The core lets a changing request without `Origin` through (a program on this machine). These
-  // two start a program, and only the Studio page asks for them: its browser always sends
-  // `Origin` on a `POST`, so require it to be this server's, and `Sec-Fetch-Site` when sent.
-  if (/^\/api\/exports\/[0-9a-f]{12}\/(open|reveal)$/.test(url.pathname) && !fromStudioPage(req)) {
-    for await (const _ of req) {
-    }
-    json(res, 403, { error: 'origin' });
-    return true;
-  }
   const skills = /^\/api\/skills\/([0-9a-f]{12})$/.exec(url.pathname);
   if (skills && req.method === 'GET') {
     const project = state.workspace.byKey(skills[1] ?? '');
@@ -191,15 +177,10 @@ async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse,
     return true;
   }
   // DEBUG (temporary, remove with studio/src/debug.ts): what input reaches the page in the host.
-  // Only the Studio page may post, and the log is written only when the server was started with
-  // CANVAS4AGENTS_DEBUG_LOG=1; otherwise the entries are dropped and the overlay alone shows them.
+  // The core lets only the Studio page post (its own `Origin`), and the log is written only when
+  // the server was started with CANVAS4AGENTS_DEBUG_LOG=1; otherwise the entries are dropped and
+  // the overlay alone shows them.
   if (url.pathname === '/api/debug' && req.method === 'POST') {
-    if (!fromStudioPage(req)) {
-      for await (const _ of req) {
-      }
-      json(res, 403, { error: 'origin' });
-      return true;
-    }
     if (process.env[DEBUG_ENV] !== '1') {
       for await (const _ of req) {
       }
@@ -268,12 +249,6 @@ export function enqueue(state: Runtime, json: string): void {
 const ACTIVITY = '{"type":"activity"}';
 
 /** Whether a request comes from the Studio page: its own `Origin`, and same-origin when the browser says. */
-function fromStudioPage(req: IncomingMessage): boolean {
-  const site = req.headers['sec-fetch-site'];
-  return (
-    req.headers.origin === `http://${req.headers.host}` && (site === undefined || site === 'same-origin')
-  );
-}
 
 function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });

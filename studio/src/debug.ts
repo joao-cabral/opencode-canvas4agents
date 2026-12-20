@@ -57,7 +57,11 @@ function send(entry: Entry) {
   setTimeout(() => {
     const body = JSON.stringify(queue);
     queue = [];
-    void fetch('/api/debug', { method: 'POST', body }).catch(() => {});
+    void fetch('/api/debug', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body
+    }).catch(() => {});
   }, FLUSH_MS);
 }
 

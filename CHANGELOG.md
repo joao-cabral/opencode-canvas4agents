@@ -18,7 +18,7 @@ First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.5) and Nod
 - Design check with [Impeccable](https://github.com/pbakaus/impeccable) when it is installed: findings in the tool results, a findings badge on each artboard, a fix note for the agent, and the Design menu (Polish, Critique, Audit, Bolder, Quieter).
 - Exports saved in the project, in `.canvas4agents/exports/`, as PNG, SVG, PDF, HTML or ZIP, with the latest exports listed in the Export menu with Open and Reveal.
 - Canvas context in the chat: `@` mentions, the canvas pill above the composer, **Add canvas context** and **Open canvas**.
-- Built on canvas4agents 0.3.0-alpha.14.
+- Built on canvas4agents 0.3.0-alpha.15.
 
 [Unreleased]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/joao-cabral/opencode-canvas4agents/releases/tag/v0.1.0

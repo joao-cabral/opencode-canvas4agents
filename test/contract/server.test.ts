@@ -104,8 +104,10 @@ describe('OpenCode host contract', () => {
 
   it('hands studio messages to the window through take', async () => {
     const { url } = (await rpc('status')).json.output;
+    // As the Studio page posts it: its own origin, a JSON body.
     const posted = await fetch(new URL('api/message', url), {
       method: 'POST',
+      headers: { origin: new URL(url).origin, 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'artboard', artboard: 'home', name: 'Home' })
     });
     assert.equal(posted.status, 204);
