@@ -125,7 +125,7 @@ describe('tool input events', () => {
     const [ended] = of('session.tool.input.ended');
     assert.equal(ended?.data.text, PAGE);
     assert.equal(ended?.data.name, undefined);
-    // 2.6.4 publishes no deltas; if a later version does, they add up to the input.
+    // 2.6.5 (as 2.6.3 and 2.6.4) publishes no deltas; if a later version does, they add up to the input.
     const deltas = of('session.tool.input.delta').map((e) => e.data.delta as string);
     assert.ok(deltas.length === 0 || deltas.join('') === PAGE);
     const [called] = of('session.tool.called');

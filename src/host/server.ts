@@ -1,4 +1,4 @@
-// What the server part assumes about OpenCode beyond its types, verified against 2.6.4. Each fact
+// What the server part assumes about OpenCode beyond its types, verified against 2.6.5. Each fact
 // has a contract test in test/contract that reads the host through these values.
 
 /** The plugin's id, which is also its RPC id and the prefix of its RPC events (`rpc.<id>.<event>`). */
@@ -25,14 +25,14 @@ export const TURN_EVENTS = [
 
 /**
  * The events of a tool call's input and result, which the plugin's `ctx.event.subscribe` delivers
- * for the sessions of its Location, the plugin's own tools included. What 2.6.4 sends, in order:
+ * for the sessions of its Location, the plugin's own tools included. What 2.6.5 sends, in order:
  *
  * - `session.tool.input.started` as soon as the model starts the call: `data` is `{ sessionID,
  *   assistantMessageID, id, name }`, where `id` is the call id (the provider's, such as
  *   `call_...`) and `name` the tool name as registered (`canvas_create`). The only event that
  *   names the tool; the others carry just the call id.
  * - `session.tool.input.delta` (`data.delta`, ephemeral) is declared but not published: the
- *   2.6.4 runner (as 2.6.3) buffers the input and publishes nothing until it ends, whatever the provider.
+ *   2.6.5 runner (as 2.6.3 and 2.6.4) buffers the input and publishes nothing until it ends, whatever the provider.
  * - `session.tool.input.ended` when the input is complete: `data.text` is the whole raw JSON
  *   input, exactly as the model wrote it.
  * - `session.tool.called` right after: `data.input` is the parsed input.
