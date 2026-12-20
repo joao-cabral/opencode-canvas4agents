@@ -13,12 +13,17 @@
 // `zoom` and `view` messages (gui/host.js STUDIO_KEYS).
 //
 // Exports: the panel's web view cannot download, so with the bridge the Export menu's files go to
-// the server (`POST /api/exports/<project key>`), which saves them in the project's export folder,
-// and a notice says where. A plain browser (`pnpm studio`) downloads them.
-import type { StudioHostAdapter, StudioInMessage, StudioOutMessage } from '@canvas4agents/studio';
+// the core's route (`POST /api/exports/<project key>?name=`), which saves them in the project's
+// export folder; the Studio's status line and Export menu say where. A plain browser (`pnpm
+// studio`) downloads them.
+import type {
+  StudioDownloadResult,
+  StudioHostAdapter,
+  StudioInMessage,
+  StudioOutMessage
+} from '@canvas4agents/studio';
 import { debugEvent } from './debug.js';
 import { designNote } from './design-message.js';
-import { showNotice } from './notice.js';
 import { onPageZoomStep, zoomCanvasBy } from './zoom-input.js';
 
 declare global {
@@ -160,11 +165,12 @@ function projectShown(): string | undefined {
 }
 
 /**
- * Saves an exported file through the server in the shown project's export folder and says where
- * (`StudioHostAdapter.download`). `false` without the bridge: the browser downloads it. A failure
- * throws, so the Studio says it could not export.
+ * Saves an exported file through the server in the shown project's export folder
+ * (`StudioHostAdapter.download`) and answers its name and path, which the Studio shows and lists.
+ * `false` without the bridge: the browser downloads it. A failure throws, so the Studio says it
+ * could not export.
  */
-export async function download(name: string, blob: Blob): Promise<boolean> {
+export async function download(name: string, blob: Blob): Promise<StudioDownloadResult> {
   if (!bridge()) return false;
   const project = projectShown();
   if (!project) throw new Error('no project shown');
@@ -173,15 +179,12 @@ export async function download(name: string, blob: Blob): Promise<boolean> {
     body: blob
   });
   const answer = (await res.json().catch(() => ({}))) as { path?: unknown; error?: unknown };
-  if (!res.ok || typeof answer.path !== 'string') {
-    const reason = typeof answer.error === 'string' ? answer.error : `status ${res.status}`;
-    showNotice(`Could not save ${name}: ${reason}`, 'error');
-    activity(true);
-    throw new Error(reason);
-  }
-  showNotice(`Saved ${answer.path} in the project folder`);
+  // The Studio's status line changes next: the window draws the embed for a moment.
   activity(true);
-  return true;
+  if (!res.ok || typeof answer.path !== 'string') {
+    throw new Error(typeof answer.error === 'string' ? answer.error : `status ${res.status}`);
+  }
+  return { name: answer.path.slice(answer.path.lastIndexOf('/') + 1), path: answer.path };
 }
 
 /** Keeps the shell's address on the project shown, so a reload of the embed shows it again. */
