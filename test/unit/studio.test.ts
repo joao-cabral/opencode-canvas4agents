@@ -3,7 +3,7 @@
 // its own routes and runtime.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,8 @@ import { after, before, describe, it } from 'node:test';
 import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
+  DEBUG_ENV,
+  DEBUG_LOG,
   designOf,
   enqueue,
   findingsOf,
@@ -32,12 +34,12 @@ let canvas: CanvasFile;
 function call(
   method: string,
   pathname: string,
-  options: { body?: string | Buffer; origin?: string; host?: string; site?: string } = {}
+  options: { body?: string | Buffer; origin?: string; host?: string; type?: string } = {}
 ): Promise<{ status: number; body: string; headers: Record<string, unknown> }> {
   const headers: Record<string, string> = {};
   if (options.origin) headers.origin = options.origin;
   if (options.host) headers.host = options.host;
-  if (options.site) headers['sec-fetch-site'] = options.site;
+  if (options.type) headers['content-type'] = options.type;
   return new Promise((resolve, reject) => {
     const req = request(new URL(pathname, state.url), { method, headers }, (res) => {
       let text = '';
@@ -53,6 +55,7 @@ function call(
 }
 
 const own = () => `http://${new URL(state.url ?? '').host}`;
+const JSON_TYPE = 'application/json';
 
 before(async () => {
   await startStudio(state, () => {});
@@ -146,14 +149,35 @@ describe('studio server', () => {
     );
   });
 
+  it('takes debug entries only from the page, and writes them only when the environment asks', async () => {
+    const size = async () => (existsSync(DEBUG_LOG) ? (await stat(DEBUG_LOG)).size : 0);
+    const initial = await size();
+    const saved = process.env[DEBUG_ENV];
+    delete process.env[DEBUG_ENV];
+    try {
+      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]' })).status, 403);
+      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]', origin: own() })).status, 204);
+      assert.equal(await size(), initial);
+    } finally {
+      if (saved !== undefined) process.env[DEBUG_ENV] = saved;
+    }
+  });
+
   it('queues messages from the page itself, one activity at a time', async () => {
     state.inbox.splice(0);
-    const post = (body: string) => call('POST', '/api/message', { body, origin: own() });
+    const post = (body: string) => call('POST', '/api/message', { body, origin: own(), type: JSON_TYPE });
     assert.equal((await post('{"type":"artboard"}')).status, 204);
     assert.equal((await post('{"type":"activity"}')).status, 204);
     assert.equal((await post('{"type":"activity"}')).status, 204);
     assert.equal((await post('[1]')).status, 400);
     assert.equal((await post('not json')).status, 400);
+    // A form of another site could send a body without this type; the core refuses it.
+    assert.equal((await call('POST', '/api/message', { body: '{"type":"x"}', origin: own() })).status, 415);
+    assert.equal(
+      (await call('POST', '/api/message', { body: '{"type":"x"}', origin: own(), type: 'text/plain' }))
+        .status,
+      415
+    );
     assert.deepEqual(state.inbox, ['{"type":"artboard"}', '{"type":"activity"}']);
   });
 
@@ -165,12 +189,17 @@ describe('studio server', () => {
   });
 });
 
-describe('exports from the Studio (the core route, behind the plugin checks)', () => {
+describe('exports from the Studio (the core routes, as the plugin wires them)', () => {
   const exports = path.join(root, '.canvas4agents', 'exports');
-  const save = (name: string, body: string | Buffer, options: { origin?: string; key?: string } = {}) =>
+  const save = (
+    name: string,
+    body: string | Buffer,
+    options: { origin?: string; key?: string; type?: string } = {}
+  ) =>
     call('POST', `/api/exports/${options.key ?? project.key}?name=${encodeURIComponent(name)}`, {
       body,
-      origin: options.origin ?? own()
+      origin: options.origin ?? own(),
+      type: options.type ?? 'image/png'
     });
 
   it("save into the project's export folder, never over a file, and list them", async () => {
@@ -196,12 +225,24 @@ describe('exports from the Studio (the core route, behind the plugin checks)', (
     assert.equal((await save('x.png', 'x', { key: '000000000000' })).status, 404);
     assert.equal((await save('evil.png', 'x', { origin: 'https://example.com' })).status, 403);
     assert.equal((await save('null.png', 'x', { origin: 'null' })).status, 403);
+    assert.equal((await save('plain.png', 'x', { type: 'text/plain' })).status, 415);
+    assert.equal((await save('none.png', 'x', { type: '' })).status, 415);
     const port = new URL(state.url ?? '').port;
     const rebound = { body: 'x', host: `rebound.example:${port}` };
     assert.equal((await call('POST', `/api/exports/${project.key}?name=rebound.png`, rebound)).status, 421);
     assert.equal((await call('GET', `/api/exports/${project.key}`, { host: rebound.host })).status, 421);
     const saved = await readdir(exports);
-    for (const name of ['escape.png', 'b.png', 'abs.png', '.hidden.png', 'run.sh', 'evil.png', 'null.png']) {
+    for (const name of [
+      'escape.png',
+      'b.png',
+      'abs.png',
+      '.hidden.png',
+      'run.sh',
+      'evil.png',
+      'null.png',
+      'plain.png',
+      'none.png'
+    ]) {
       assert.ok(!saved.includes(name), name);
     }
     assert.ok(!existsSync(path.join(root, '..', 'escape.png')));
@@ -209,15 +250,15 @@ describe('exports from the Studio (the core route, behind the plugin checks)', (
 
   it('open and reveal only for the Studio page itself', async () => {
     const body = JSON.stringify({ path: '.canvas4agents/exports/missing.png' });
-    const ask = (action: string, headers: { origin?: string; site?: string; body?: string }) =>
-      call('POST', `/api/exports/${project.key}/${action}`, { body, ...headers });
+    const ask = (action: string, headers: { origin?: string; type?: string; body?: string }) =>
+      call('POST', `/api/exports/${project.key}/${action}`, { body, type: JSON_TYPE, ...headers });
     for (const action of ['open', 'reveal']) {
       assert.equal((await ask(action, {})).status, 403, `${action} without Origin`);
       assert.equal((await ask(action, { origin: 'https://example.com' })).status, 403);
-      assert.equal((await ask(action, { origin: own(), site: 'cross-site' })).status, 403);
+      assert.equal((await ask(action, { origin: own(), type: 'text/plain' })).status, 415);
       // Past the checks, the core opens files of the export folder only.
-      assert.equal((await ask(action, { origin: own(), site: 'same-origin' })).status, 404);
-      // The core's error escapes its handler; the plugin's listener still answers.
+      assert.equal((await ask(action, { origin: own() })).status, 404);
+      // A bad body is answered, not left hanging.
       assert.equal((await ask(action, { origin: own(), body: 'not json' })).status, 400);
     }
   });
@@ -231,7 +272,8 @@ describe('exports from the Studio (the core route, behind the plugin checks)', (
     await mkdir(path.join(root, 'linked', '.canvas4agents'), { recursive: true });
     await symlink(elsewhere, path.join(root, 'linked', '.canvas4agents', 'exports'));
     try {
-      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 500);
+      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 403);
+      assert.equal((await call('GET', `/api/exports/${linked.key}`)).status, 403);
       assert.deepEqual(await readdir(elsewhere), []);
     } finally {
       await rm(elsewhere, { recursive: true, force: true });

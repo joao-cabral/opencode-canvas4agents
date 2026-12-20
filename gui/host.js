@@ -58,7 +58,7 @@ exports.ACTIVE_SECONDS = 1
  * offscreen): the app receives every key and wheel and forwards them to the engine. While an embed
  * has the keyboard, the app's native browser-surface key map (`mod+=, mod+plus, mod+shift+=,
  * mod+shift+plus` and `mod+-, mod+shift+-, mod+_` in the app binary, next to the engine's
- * `SetZoom` message) zooms the embed's page itself and keeps that zoom per site (`rune.siteZoom`),
+ * `SetZoom` message) zooms the embed's page itself and keeps that zoom per site,
  * before the page and before any window keybind: a command bound to the same keys, `editable` or
  * not, never runs, and the types offer no zoom control for embeds (`BrowserTab.SetZoom` and
  * `Zoom()` exist only for the app's browser tabs, `Embeds` has neither). So the window cannot

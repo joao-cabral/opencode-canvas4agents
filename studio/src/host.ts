@@ -52,7 +52,11 @@ export async function post(message: OutMessage): Promise<boolean> {
     host.postMessage(message);
     return true;
   }
-  const res = await fetch('/api/message', { method: 'POST', body: JSON.stringify(message) });
+  const res = await fetch('/api/message', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(message)
+  });
   return res.ok;
 }
 
@@ -176,6 +180,8 @@ export async function download(name: string, blob: Blob): Promise<StudioDownload
   if (!project) throw new Error('no project shown');
   const res = await fetch(`/api/exports/${encodeURIComponent(project)}?name=${encodeURIComponent(name)}`, {
     method: 'POST',
+    // The server takes an export only with a type of its own, as `httpStudioApi().saveExport` sends.
+    headers: { 'content-type': blob.type || 'application/octet-stream' },
     body: blob
   });
   const answer = (await res.json().catch(() => ({}))) as { path?: unknown; error?: unknown };

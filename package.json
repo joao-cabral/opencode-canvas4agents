@@ -1,13 +1,15 @@
 {
   "name": "opencode-canvas4agents",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "OpenCode V2 plugin: an editable design canvas where you and the agent work on the same HTML artboards",
   "keywords": [
     "opencode",
     "plugin",
     "canvas4agents",
     "design",
-    "html"
+    "canvas",
+    "html",
+    "opencode-plugin"
   ],
   "homepage": "https://github.com/joao-cabral/opencode-canvas4agents#readme",
   "bugs": {
@@ -32,6 +34,7 @@
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "gui/*.js",
     "gui/plugin.toml",
@@ -51,11 +54,11 @@
     "test-types": "tsc --noEmit && tsc --noEmit -p studio"
   },
   "dependencies": {
-    "@canvas4agents/mcp": "0.3.0-alpha.14",
-    "@canvas4agents/studio": "0.3.0-alpha.14",
-    "@canvas4agents/workspace": "0.3.0-alpha.14",
+    "@canvas4agents/mcp": "0.3.0-alpha.15",
+    "@canvas4agents/studio": "0.3.0-alpha.15",
+    "@canvas4agents/workspace": "0.3.0-alpha.15",
     "@opencode/plugin": "2.6.5",
-    "canvas4agents": "0.3.0-alpha.14"
+    "canvas4agents": "0.3.0-alpha.15"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

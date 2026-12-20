@@ -1,7 +1,9 @@
 name: Publish to npm
 
 # Publishes with npm trusted publishing (OIDC): configure the package on npmjs.com to trust this
-# workflow and the "npm" environment before the first run. No npm token is stored.
+# workflow and the "npm" environment, with `npm publish` allowed. No npm token is stored. npm can
+# only trust a workflow for a package that exists, so the first version is published by hand
+# (CONTRIBUTING.md, Releases).
 on:
   release:
     types: [published]
@@ -80,5 +82,7 @@ jobs:
           cache: false
           install: true
 
+      # Trusted publishing needs npm 11.5.1 or newer; the major is pinned so a new one cannot
+      # change how a release is packed. `prepack` builds dist/ and studio/dist/.
       - name: Publish
-        run: npx --yes npm@latest publish --access public --provenance
+        run: npx --yes npm@12 publish --access public --provenance
