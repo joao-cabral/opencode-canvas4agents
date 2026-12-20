@@ -29,7 +29,7 @@ importers:
         version: 2.6.11
       '@opencode/client':
         specifier: 2.6.4
-        version: 2.6.4(effect@4.1.0)
+        version: 2.6.4(effect@4.2.1)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5
@@ -43,8 +43,8 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16))
       effect:
-        specifier: 4.1.0
-        version: 4.1.0
+        specifier: 4.2.1
+        version: 4.2.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1134,6 +1134,9 @@ packages:
 
   effect@4.1.0:
     resolution: {integrity: sha512-lGx2MJJyrXA8RZb2UpQ/0Nkb5Utaimby7oD92+18noBxLPE85IFOvptdzau8dvcxAOwfwHo9iqapbKeFzqQM/Q==}
+
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
@@ -2571,6 +2574,13 @@ snapshots:
     optionalDependencies:
       effect: 4.1.0
 
+  '@opencode/client@2.6.4(effect@4.2.1)':
+    dependencies:
+      '@opencode/protocol': 2.6.4
+      '@opencode/schema': 2.6.4
+    optionalDependencies:
+      effect: 4.2.1
+
   '@opencode/plugin@2.6.4(redis@6.4.0)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
@@ -3068,6 +3078,8 @@ snapshots:
   ee-first@1.1.1: {}
 
   effect@4.1.0: {}
+
+  effect@4.2.1: {}
 
   encodeurl@2.0.3: {}
 
