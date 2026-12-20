@@ -21,19 +21,19 @@ const lookup = (executables: string[], overrides: Partial<LookupDeps> = {}): Loo
   platform: 'darwin',
   ...overrides
 });
-const launcher = '/home/me/.agents/skills/impeccable/scripts/impeccable';
+// Built with path.join, as the lookup builds them, so the separators are the running OS's.
+const launcher = path.join('/home/me', '.agents', 'skills', 'impeccable', 'scripts', 'impeccable');
+const onPath = path.join('/opt/tools', 'impeccable');
 
 describe('findDetector', () => {
   it('takes the configured path, then the skill launcher in the home folder, then PATH', () => {
-    const all = ['/custom/detect', launcher, '/opt/tools/impeccable'];
+    const all = ['/custom/detect', launcher, onPath];
     assert.equal(findDetector('/custom/detect', lookup(all)), '/custom/detect');
     assert.equal(findDetector('auto', lookup(all)), launcher);
-    assert.equal(findDetector('auto', lookup(['/opt/tools/impeccable'])), '/opt/tools/impeccable');
+    assert.equal(findDetector('auto', lookup([onPath])), onPath);
     assert.equal(findDetector('/missing', lookup([launcher])), launcher);
-    assert.equal(
-      findDetector('~/bin/impeccable', lookup(['/home/me/bin/impeccable'])),
-      '/home/me/bin/impeccable'
-    );
+    const inHome = path.join('/home/me', 'bin', 'impeccable');
+    assert.equal(findDetector('~/bin/impeccable', lookup([inHome])), inHome);
   });
 
   it('finds nothing when off or not installed', () => {
@@ -42,8 +42,9 @@ describe('findDetector', () => {
   });
 
   it('skips the shell launcher on Windows and looks for impeccable.exe on PATH', () => {
-    const deps = lookup([launcher, '/opt/tools/impeccable.exe'], { platform: 'win32' });
-    assert.equal(findDetector('auto', deps), '/opt/tools/impeccable.exe');
+    const exe = path.join('/opt/tools', 'impeccable.exe');
+    const deps = lookup([launcher, exe], { platform: 'win32' });
+    assert.equal(findDetector('auto', deps), exe);
   });
 });
 
@@ -127,7 +128,11 @@ describe('grouping and formatting', () => {
 const folder = await mkdtemp(path.join(tmpdir(), 'c4a detector-'));
 after(() => rm(folder, { recursive: true, force: true }));
 
-describe('runDetector', () => {
+// The fake detectors are Node scripts with a shebang, which Windows cannot spawn without a shell;
+// there the detector is `impeccable.exe` and these runs are not reproduced.
+describe('runDetector', {
+  skip: process.platform === 'win32' && 'shebang scripts do not run on Windows'
+}, () => {
   /** A fake detector: a Node script with this body. */
   async function fake(name: string, body: string): Promise<string> {
     const file = path.join(folder, name);
