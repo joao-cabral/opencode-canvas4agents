@@ -29,6 +29,8 @@ const CHECK =
 export const NOTES: Partial<Record<CanvasToolName, string>> = {
   canvas_create: `The Studio panel opens on the canvas. ${CHECK}`,
   canvas_apply: CHECK,
+  canvas_export:
+    "PNG, SVG and PDF need the Studio panel open, as canvas_capture does; HTML does not. Files the user exports from the Studio's Export menu go to .canvas4agents/exports/ too.",
   canvas_design_context:
     'It also says which design skills are installed (Craft, Impeccable) and whether the design check runs.'
 };

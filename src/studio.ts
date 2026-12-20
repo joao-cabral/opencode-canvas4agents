@@ -2,7 +2,7 @@
 // the plugin's own), the live hub (@canvas4agents/mcp), the projects (@canvas4agents/workspace),
 // the agent's activity and drafts (canvas4agents/agent), the window's message queue and the design
 // check.
-import { appendFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdir, open, realpath, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,7 @@ import { type LiveHub, SKILL_DIR, startLiveHub } from '@canvas4agents/mcp';
 import { createStudioHandler } from '@canvas4agents/studio/server';
 import { type Project, slug, Workspace } from '@canvas4agents/workspace';
 import { ActivityHub, DesignFindings, DraftTracker } from 'canvas4agents/agent';
+import { DEFAULT_EXPORT_FOLDER } from 'canvas4agents/export';
 import { DesignCheck } from './design/check.js';
 
 /** The built Studio page; dist/studio.js and src/studio.ts both sit one level below the package root. */
@@ -22,6 +23,12 @@ export const SKILL_FILE = path.join(SKILL_DIR, 'SKILL.md');
 
 /** Studio messages kept for the window before the oldest are dropped. */
 export const INBOX_LIMIT = 50;
+
+/** Largest exported file the Studio may save (`POST /api/exports/<project key>`), in bytes. */
+export const EXPORT_LIMIT = 50 * 1024 * 1024;
+
+/** What the Studio's Export menu makes: PNG, SVG, PDF, HTML, and a ZIP of several. */
+export const EXPORT_EXTENSIONS = ['png', 'svg', 'pdf', 'html', 'zip'] as const;
 
 /** Largest debug body the page may post, in bytes. */
 const DEBUG_LIMIT = 256 * 1024;
@@ -157,8 +164,10 @@ function handler(state: Runtime) {
 
 /**
  * The plugin's routes: `GET /api/skills/<project key>` (the design skills installed for the
- * project, which the host adapter adds to the Design menu's messages) and `POST /api/debug`
- * (temporary).
+ * project, which the host adapter adds to the Design menu's messages), `POST /api/exports/<project
+ * key>?name=<file name>` (a file of the Export menu, saved in the project's export folder: the
+ * panel's web view cannot download) and `POST /api/debug` (temporary). The core's handler has
+ * already refused other host names, and other origins for `POST`.
  */
 async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const skills = /^\/api\/skills\/([0-9a-f]{12})$/.exec(url.pathname);
@@ -166,6 +175,11 @@ async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse,
     const project = state.workspace.byKey(skills[1] ?? '');
     if (project) json(res, 200, designOf(state).tools(project.directory));
     else json(res, 404, { error: 'project' });
+    return true;
+  }
+  const exported = /^\/api\/exports\/([0-9a-f]{12})$/.exec(url.pathname);
+  if (exported && req.method === 'POST') {
+    await saveExport(state, req, res, exported[1] ?? '', url.searchParams.get('name'));
     return true;
   }
   // DEBUG (temporary, remove with studio/src/debug.ts): what input reaches the page in the host.
@@ -186,6 +200,97 @@ async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse,
     return true;
   }
   return false;
+}
+
+/**
+ * A file name the Studio may save: a base name of letters, digits, spaces, `.`, `_`, `-` and `@`
+ * (`home@2x.png`; no path, not hidden), at most 120 characters, ending in an export's extension. Undefined otherwise.
+ */
+export function exportFileName(name: unknown): string | undefined {
+  if (typeof name !== 'string' || name.length > 120) return undefined;
+  const match = /^[A-Za-z0-9][A-Za-z0-9 ._@-]*\.([A-Za-z0-9]+)$/.exec(name);
+  const extension = match?.[1]?.toLowerCase();
+  if (!extension || !(EXPORT_EXTENSIONS as readonly string[]).includes(extension)) return undefined;
+  if (name.includes('..') || name.trim() !== name) return undefined;
+  return name;
+}
+
+/**
+ * Saves the request's body as `name` in the export folder of the project `key`
+ * (`.canvas4agents/exports/`, where canvas_export writes), never over a file: a repeat gets `-2`,
+ * `-3`... Answers `201 { path }` (relative to the project folder), 400 for a bad name, 404 for an
+ * unknown project and 413 past {@link EXPORT_LIMIT}.
+ */
+async function saveExport(
+  state: Runtime,
+  req: IncomingMessage,
+  res: ServerResponse,
+  key: string,
+  raw: string | null
+): Promise<void> {
+  const project = state.workspace.byKey(key);
+  if (!project) return drained(req, res, 404, { error: 'unknown project' });
+  const name = exportFileName(raw);
+  if (!name) return drained(req, res, 400, { error: 'bad file name' });
+  const tooLarge = { error: `larger than ${EXPORT_LIMIT / 1024 / 1024} MB` };
+  if (Number(req.headers['content-length'] ?? 0) > EXPORT_LIMIT) return drained(req, res, 413, tooLarge);
+  const data = await readBytes(req, EXPORT_LIMIT);
+  if (!data) return json(res, 413, tooLarge);
+  const root = await realpath(project.directory);
+  const folder = path.join(root, ...DEFAULT_EXPORT_FOLDER.split('/'));
+  await mkdir(folder, { recursive: true });
+  // A folder on the way may be a link to elsewhere: the file must land inside the project.
+  if (!(await realpath(folder)).startsWith(root + path.sep)) {
+    return json(res, 403, { error: 'the export folder leads out of the project' });
+  }
+  const dot = name.lastIndexOf('.');
+  for (let count = 1; count < 1000; count++) {
+    const candidate = count === 1 ? name : `${name.slice(0, dot)}-${count}${name.slice(dot)}`;
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      handle = await open(path.join(folder, candidate), 'wx');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
+      throw error;
+    }
+    const file = path.join(folder, candidate);
+    try {
+      await handle.writeFile(data);
+    } catch (error) {
+      await handle.close();
+      await rm(file, { force: true });
+      throw error;
+    }
+    await handle.close();
+    return json(res, 201, { path: `${DEFAULT_EXPORT_FOLDER}/${candidate}` });
+  }
+  json(res, 409, { error: 'too many files of that name' });
+}
+
+/** Answers once the body is read and dropped, so the client is done sending and reads the answer. */
+async function drained(
+  req: IncomingMessage,
+  res: ServerResponse,
+  status: number,
+  body: unknown
+): Promise<void> {
+  await readBytes(req, 0);
+  json(res, status, body);
+}
+
+/** The body, or undefined past `limit` bytes (the rest is read and dropped, so the client gets the answer). */
+function readBytes(req: IncomingMessage, limit: number): Promise<Buffer | undefined> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let chunks: Buffer[] | undefined = [];
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) chunks = undefined;
+      else chunks?.push(chunk);
+    });
+    req.on('end', () => resolve(chunks && Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 /**

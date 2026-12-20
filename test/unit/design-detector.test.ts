@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { designFindings } from '../../src/design/check.js';
+import { DesignCheck, designFindings } from '../../src/design/check.js';
 import {
   dedupe,
   type Finding,
@@ -120,6 +120,24 @@ describe('findings for the core', () => {
     assert.equal(found[1]?.snippet, long);
     assert.equal(found[1]?.column, 7);
     assert.equal(found[3]?.message, 'Kicker');
+  });
+});
+
+describe('DesignCheck', () => {
+  it("gives the detector the artboard's HTML exactly, so its lines are the core's", async () => {
+    const html = '<style>p{font-size:9px}</style>\r\n<h1>Title</h1>\n\n<p>tiny</p>';
+    const seen: string[] = [];
+    const check = new DesignCheck({
+      lookup: lookup(['/fake/detect']),
+      run: async (_detector, files) => {
+        for (const file of files) seen.push(await readFile(file, 'utf8'));
+        return { ok: true, findings: new Map() };
+      }
+    });
+    check.configure('/fake/detect');
+    const file = { slug: 'main' } as never;
+    assert.deepEqual(await check.check(tmpdir(), [{ file, id: 'home', label: 'main:home', html }]), []);
+    assert.deepEqual(seen, [html]);
   });
 });
 
