@@ -14,9 +14,11 @@ pnpm check
 npm install --prefix /tmp/opencode @opencode/cli@$(node -p "require('./package.json').dependencies['@opencode/plugin']")
 OPENCODE_BIN=/tmp/opencode/node_modules/@opencode/cli/bin/opencode.exe pnpm test:contract
 
-# Or the CLI bundled with OpenCode Desktop on macOS, while Desktop is still on the pinned version
-OPENCODE_BIN="$(echo "$HOME/Library/Application Support/rune-opencode.stable/cli/"2.6.5-*/opencode-cli)" pnpm test:contract
+# Or the CLI bundled with OpenCode Desktop, while Desktop is still on the pinned version
+OPENCODE_BIN="<path to Desktop's opencode-cli>" pnpm test:contract
 ```
+
+On macOS, Desktop keeps its CLI in a `cli/<version>-<arch>-<build>/opencode-cli` folder under its folder in `~/Library/Application Support`.
 
 The contract server runs with its own `HOME` and XDG folders, so skills and config installed for the user do not change what it lists.
 
@@ -30,7 +32,7 @@ The package has three parts, each an export:
 | `./rpc`              | `src/rpc.ts`              | Anything that calls the plugin's RPC  |
 | `./gui-experimental` | `gui/plugin.toml`         | OpenCode Desktop, one copy per window |
 
-The Studio (`studio/`, built with Vite to `studio/dist/`) is served by the server part and shown by the window part.
+The Studio (`studio/`, built with Vite to `studio/dist/`) is served by the server part and shown by the window part. The build also writes `studio/dist/licenses.md`, the licenses of the dependencies bundled into the page, which the package ships.
 
 ### What comes from canvas4agents
 
@@ -48,7 +50,7 @@ The rules these follow (canvas files, the source of truth, agent presence, draft
 ### What the plugin owns
 
 - `src/index.ts`: the OpenCode plugin. Options, the `canvas4agents` RPC, tool registration per session folder, the folders with a canvas in plugin storage, the turn and tool input events mapped to the activity hub and the drafts, Stop as `ctx.session.interrupt`, and the core's design skill (`ctx.skill.transform`).
-- `src/studio.ts`: the runtime on `globalThis` (HTTP server, live hub, workspace, activity, drafts, inbox, design check, design findings; anything that is not an instance of the current class is rebuilt after a reload). One `http.Server` on `127.0.0.1` per process; a reload swaps its request handler and keeps the port. The core handler gets `onMessage` (the inbox), `designFindings`, `appRoot` (`studio/dist`) and a `routes` hook for the plugin's own routes, which run after the core's host and origin checks: `GET /api/skills/<project key>` (the design skills installed, for the Design menu's notes), a stricter check on the core's export Open and Reveal (see [Exports](#exports)) and `POST /api/debug` (temporary). It also passes `openExports: true`, and its request listener answers 500 (400 for bad JSON) when the core's handler rejects (see [Gaps](#gaps-in-canvas4agents)).
+- `src/studio.ts`: the runtime on `globalThis` (HTTP server, live hub, workspace, activity, drafts, inbox, design check, design findings; anything that is not an instance of the current class is rebuilt after a reload). One `http.Server` on `127.0.0.1` per process; a reload swaps its request handler and keeps the port. The core handler gets `onMessage` (the inbox), `designFindings`, `appRoot` (`studio/dist`) and a `routes` hook for the plugin's own routes, which run after the core's host and origin checks: `GET /api/skills/<project key>` (the design skills installed, for the Design menu's notes), a stricter check on the core's export Open and Reveal (see [Exports](#exports)) and `POST /api/debug` (temporary, see [Input diagnostic](#input-diagnostic-temporary)). It also passes `openExports: true`, and its request listener answers 500 (400 for bad JSON) when the core's handler rejects (see [Gaps](#gaps-in-canvas4agents)).
 - `src/tools.ts`: an adapter over `createCanvasTools`. Tools are made again per call so `openEditor` carries the call's `sessionID` (the `canvas` event names it). It adds the plugin's notes to the descriptions (the Studio panel, the design check, which exports need the panel), sets `editorLink: 'none'` (the Studio is OpenCode's panel, not an address to share), passes the detector as `designCheck` with the runtime's `designFindings`, and the skills and check state as the brief's `extra`, publishes activity with the project key, ends drafts, turns a capture into a `file` content with a `data:` URL, and keeps `canvas_create` out of Code Mode (`codemode: false`, its input streams).
 - `src/overview.ts`: the `canvas` event (`canvasEvent`, with the session's `sessionID` and folder) and the delay of `changed`.
 - `src/design/`: the design check (`detector.ts`, `check.ts`) and the skills lookup (`skills.ts`). See [Design check](#design-check).
@@ -99,7 +101,7 @@ The core refuses other host names on every route and other origins on `POST`, bu
 
 ### Page zoom
 
-In OpenCode Desktop (observed on 2.6.3) an embed runs in the app's browser engine (Chromium 158, drawn offscreen); the app receives every key and wheel and forwards them. While the embed has the keyboard, the app's native browser-surface key map (`mod+=, mod+plus, mod+shift+=, mod+shift+plus` and `mod+-, mod+shift+-, mod+_` in the app binary, next to the engine's `SetZoom` message) zooms the embed's page and keeps the zoom per site (`rune.siteZoom`). This happens before the page and before any window keybind, and the window types have no zoom control for embeds (`BrowserTab.SetZoom` and `Zoom()` exist only for the app's own browser tabs). Whether a trackpad pinch reaches the page as a ctrl wheel, becomes a page zoom or a pinch zoom (`visualViewport.scale`) depends on the app (Settings > General has "Pinch to zoom"); the debug log tells.
+In OpenCode Desktop (observed on 2.6.3) an embed runs in the app's browser engine (Chromium 158, drawn offscreen); the app receives every key and wheel and forwards them. While the embed has the keyboard, the app's native browser-surface key map (`mod+=, mod+plus, mod+shift+=, mod+shift+plus` and `mod+-, mod+shift+-, mod+_` in the app binary, next to the engine's `SetZoom` message) zooms the embed's page and keeps the zoom per site. This happens before the page and before any window keybind, and the window types have no zoom control for embeds (`BrowserTab.SetZoom` and `Zoom()` exist only for the app's own browser tabs). Whether a trackpad pinch reaches the page as a ctrl wheel, becomes a page zoom or a pinch zoom (`visualViewport.scale`) depends on the app (Settings > General has "Pinch to zoom"); the debug log tells.
 
 So the page undoes the zoom (`studio/src/page-zoom.ts`, math in `zoom-levels.ts`):
 
@@ -113,7 +115,7 @@ Limits: the page zoom stops at 500% and 25%, so the keys stop zooming the canvas
 
 ### Input diagnostic (temporary)
 
-"canvas4agents: Open studio (debug)" opens the Studio with `?debug=1` (or set `localStorage.c4aDebug = '1'` in the page). The shell shows an overlay with the latest values and appends every entry to `$TMPDIR/opencode/c4a-debug.log` through `POST /api/debug` (batched, one JSON line each): wheel (ctrl, meta, shift, deltas, `deltaMode`, target, trusted or not) and keydown at the capture phase of the shell and of the Studio, gesture events, `resize`, `visualViewport` resize, `resolution` changes, page zoom steps and window messages, each with `devicePixelRatio`, `visualViewport` scale and offset, inner, outer and screen sizes, the page zoom, the base and where it came from. Remove it (`studio/src/debug.ts` and its uses, `/api/debug`, the command) once zoom is settled in the host.
+"canvas4agents: Open studio (debug)" opens the Studio with `?debug=1` (or set `localStorage.c4aDebug = '1'` in the page). The shell shows an overlay with the latest values and sends every entry to `POST /api/debug` (batched). The route takes them only from the Studio page itself (its own `Origin`, and `Sec-Fetch-Site: same-origin` when sent) and appends them to `$TMPDIR/opencode/c4a-debug.log` (one JSON line each) only when the server runs with `CANVAS4AGENTS_DEBUG_LOG=1`; otherwise it answers 204 and drops them, since the entries include every key pressed in the Studio. The entries are: wheel (ctrl, meta, shift, deltas, `deltaMode`, target, trusted or not) and keydown at the capture phase of the shell and of the Studio, gesture events, `resize`, `visualViewport` resize, `resolution` changes, page zoom steps and window messages, each with `devicePixelRatio`, `visualViewport` scale and offset, inner, outer and screen sizes, the page zoom, the base and where it came from. Remove it (`studio/src/debug.ts` and its uses, `/api/debug`, the command) once zoom is settled in the host.
 
 ### Design check
 
@@ -167,4 +169,7 @@ OpenCode Desktop loads window parts only from plugins in the global `~/.config/o
 
 ## Releases
 
-Bump the version in `package.json` and `gui/plugin.toml`, then publish a GitHub release tagged `v<version>`. `publish.yml` runs the checks on Linux, macOS and Windows and publishes with npm trusted publishing.
+1. Bump the version in `package.json` and `gui/plugin.toml` (`pnpm test:package` checks they match; a change in `gui/` makes OpenCode Desktop ask users to approve the plugin again), and add the version to `CHANGELOG.md`.
+2. Publish a GitHub release tagged `v<version>`. `publish.yml` runs the checks on Linux, macOS and Windows and publishes with npm trusted publishing (OIDC, with provenance) from the `npm` environment. Prereleases are skipped; `workflow_dispatch` with a tag publishes one by hand.
+
+npm cannot trust a workflow for a package that does not exist yet, so the first version goes up by hand: `npm publish --access public` from a clean checkout of the tag after `pnpm install` and `pnpm check`, signed in to npm with 2FA. Then, in the package's settings on npmjs.com, add a trusted publisher: GitHub Actions, this repository, workflow `publish.yml`, environment `npm`, with `npm publish` among the allowed actions. A new trusted publisher must publish once within 2 days or it expires. On GitHub, create the `npm` environment (protection rules optional). No npm token is stored.

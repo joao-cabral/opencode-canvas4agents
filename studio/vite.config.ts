@@ -12,6 +12,8 @@ export default defineConfig({
     emptyOutDir: true,
     // The page runs only in OpenCode Desktop's web view and recent browsers.
     target: 'es2022',
-    chunkSizeWarningLimit: 2000
+    chunkSizeWarningLimit: 2000,
+    // The licenses of the dependencies bundled into the page (React and the canvas4agents Studio's).
+    license: { fileName: 'licenses.md' }
   }
 });

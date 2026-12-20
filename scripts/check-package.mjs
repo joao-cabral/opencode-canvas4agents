@@ -33,6 +33,11 @@ const core = ['canvas4agents', '@canvas4agents/workspace', '@canvas4agents/studi
 const versions = new Set(core.map((name) => manifest.dependencies?.[name]));
 assert.equal(versions.size, 1, `Pin ${core.join(', ')} to one version in dependencies`);
 assert.match([...versions][0] ?? '', /^\d+\.\d+\.\d+(-[\w.]+)?$/, 'Pin the canvas4agents packages exactly');
+// OpenCode Desktop shows the window part's own version: a release bumps it with package.json.
+const guiVersion = /^version = "([^"]+)"$/m.exec(
+  await readFile(path.join(root, 'gui/plugin.toml'), 'utf8')
+)?.[1];
+assert.equal(guiVersion, manifest.version, 'Set the same version in package.json and gui/plugin.toml');
 
 try {
   assert.ok(process.platform !== 'win32' || npmCli, 'Cannot locate npm-cli.js on PATH.');
@@ -45,6 +50,9 @@ try {
   const files = packed.files.map((file) => file.path);
 
   for (const file of [
+    'CHANGELOG.md',
+    'LICENSE',
+    'README.md',
     'dist/index.js',
     'dist/index.d.ts',
     'dist/rpc.js',
@@ -54,14 +62,15 @@ try {
     'gui/host.js',
     'gui/notes.js',
     'gui/mentions.js',
-    'studio/dist/index.html'
+    'studio/dist/index.html',
+    'studio/dist/licenses.md'
   ]) {
     assert.ok(files.includes(file), `Missing ${file}`);
   }
   for (const file of files) {
     assert.match(
       file,
-      /^(dist\/.+|gui\/[^/]+\.(js|toml)|studio\/dist\/(index\.html|assets\/[^/]+\.(js|css))|package\.json|README\.md|LICENSE)$/,
+      /^(dist\/.+|gui\/[^/]+\.(js|toml)|studio\/dist\/(index\.html|licenses\.md|assets\/[^/]+\.(js|css))|package\.json|README\.md|CHANGELOG\.md|LICENSE)$/,
       `Unexpected file in the package: ${file}`
     );
   }

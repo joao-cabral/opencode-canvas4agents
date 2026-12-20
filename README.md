@@ -8,7 +8,7 @@ Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents): the canv
 
 ## Install
 
-Add the plugin to your global OpenCode config, `~/.config/opencode/opencode.json(c)`. OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.0 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -16,7 +16,21 @@ Add the plugin to your global OpenCode config, `~/.config/opencode/opencode.json
 }
 ```
 
-OpenCode Desktop asks you to enable the plugin and lists what it needs: embedded web views (for the Studio) and calls to its own server part (server RPC). It asks no write access to the server.
+Or let OpenCode install it and add it there for you:
+
+```sh
+opencode plugin add opencode-canvas4agents
+```
+
+OpenCode Desktop asks you to approve the plugin and lists what it needs: embedded web views (for the Studio) and calls to its own server part (server RPC). It asks no write access to the server. Approve it, and the Studio panel and the `canvas_*` tools are ready.
+
+## Updating
+
+1. Check for a new version with `opencode plugin check`, and install it with `opencode plugin update opencode-canvas4agents`.
+2. Reload the plugin from Settings > Extensions > Plugins in OpenCode Desktop, or restart OpenCode.
+3. When a version changes the panel's window part, OpenCode Desktop asks you to approve the plugin again.
+
+What changed in each version is in the [changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md).
 
 ## Use
 
@@ -138,6 +152,12 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
 | `designCheck` | `"auto"`            | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
 
 An invalid option falls back to its default with a warning in the log.
+
+## Troubleshooting
+
+If zoom or input in the Studio panel misbehaves, the command **canvas4agents: Open studio (debug)** opens the Studio with an overlay that shows the input events the page receives and its zoom values. Nothing is written to disk unless OpenCode was started with `CANVAS4AGENTS_DEBUG_LOG=1` in its environment; then the entries are also appended to `c4a-debug.log` in `opencode/` under the system's temporary folder. They hold input events, including every key pressed in the Studio, and window sizes, so turn it on only while you reproduce a problem, and read the file before you share it.
+
+Report problems at [GitHub issues](https://github.com/joao-cabral/opencode-canvas4agents/issues). To work on the plugin, see [CONTRIBUTING.md](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CONTRIBUTING.md).
 
 ## Planned
 

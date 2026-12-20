@@ -55,6 +55,9 @@ const KEY = Symbol.for('opencode-canvas4agents');
 /** DEBUG (temporary): where the Studio's `?debug=1` mode logs the input events it sees. */
 export const DEBUG_LOG = path.join(tmpdir(), 'opencode', 'c4a-debug.log');
 
+/** The environment variable that lets `POST /api/debug` write `DEBUG_LOG`: `1` turns it on. */
+export const DEBUG_ENV = 'CANVAS4AGENTS_DEBUG_LOG';
+
 /** The process-wide runtime, created on first use with `designs` as the designs folder. */
 export function runtime(designs: string): Runtime {
   const scope = globalThis as { [KEY]?: Runtime };
@@ -166,7 +169,8 @@ function handler(state: Runtime) {
 /**
  * The plugin's routes: `GET /api/skills/<project key>` (the design skills installed for the
  * project, which the host adapter adds to the Design menu's messages) and `POST /api/debug`
- * (temporary), and a stricter check on the core's `POST /api/exports/<project key>/open|reveal`.
+ * (temporary; from the Studio page only, written to disk only with `DEBUG_ENV`), and a stricter
+ * check on the core's `POST /api/exports/<project key>/open|reveal`.
  * The core's handler has already refused other host names, and other origins for `POST`.
  */
 async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -187,7 +191,21 @@ async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse,
     return true;
   }
   // DEBUG (temporary, remove with studio/src/debug.ts): what input reaches the page in the host.
+  // Only the Studio page may post, and the log is written only when the server was started with
+  // CANVAS4AGENTS_DEBUG_LOG=1; otherwise the entries are dropped and the overlay alone shows them.
   if (url.pathname === '/api/debug' && req.method === 'POST') {
+    if (!fromStudioPage(req)) {
+      for await (const _ of req) {
+      }
+      json(res, 403, { error: 'origin' });
+      return true;
+    }
+    if (process.env[DEBUG_ENV] !== '1') {
+      for await (const _ of req) {
+      }
+      res.writeHead(204).end();
+      return true;
+    }
     const body = await readBody(req, DEBUG_LIMIT);
     let entries: unknown[] = [body];
     try {

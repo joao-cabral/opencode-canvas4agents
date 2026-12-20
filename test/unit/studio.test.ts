@@ -3,7 +3,7 @@
 // its own routes and runtime.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,8 @@ import { after, before, describe, it } from 'node:test';
 import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
+  DEBUG_ENV,
+  DEBUG_LOG,
   designOf,
   enqueue,
   findingsOf,
@@ -144,6 +146,25 @@ describe('studio server', () => {
       (await call('GET', `/api/skills/${project.key}`, { host: `rebound.example:${port}` })).status,
       421
     );
+  });
+
+  it('takes debug entries only from the page, and writes them only when the environment asks', async () => {
+    const size = async () => (existsSync(DEBUG_LOG) ? (await stat(DEBUG_LOG)).size : 0);
+    const initial = await size();
+    const saved = process.env[DEBUG_ENV];
+    delete process.env[DEBUG_ENV];
+    try {
+      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]' })).status, 403);
+      assert.equal(
+        (await call('POST', '/api/debug', { body: '[{"type":"x"}]', origin: own(), site: 'cross-site' }))
+          .status,
+        403
+      );
+      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]', origin: own() })).status, 204);
+      assert.equal(await size(), initial);
+    } finally {
+      if (saved !== undefined) process.env[DEBUG_ENV] = saved;
+    }
   });
 
   it('queues messages from the page itself, one activity at a time', async () => {
