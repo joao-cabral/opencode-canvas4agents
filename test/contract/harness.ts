@@ -3,9 +3,27 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TESTED_UP_TO } from '../../src/host/compat.js';
 
-/** The OpenCode CLI under test. CI installs the pinned `@opencode/cli` and sets this. */
-export const OPENCODE_BIN = process.env.OPENCODE_BIN ?? 'opencode';
+/**
+ * The OpenCode CLI under test: `OPENCODE_BIN` when set, else `opencode` on PATH. CI installs the
+ * pinned `@opencode/cli` and sets `OPENCODE_BIN`.
+ */
+export const OPENCODE_BIN = process.env.OPENCODE_BIN || 'opencode';
+
+/** Which CLI the harness ran and how to point it at the pinned version, for failure messages. */
+export function cliAdvice(problem: string): string {
+  const which = process.env.OPENCODE_BIN
+    ? `OPENCODE_BIN (${OPENCODE_BIN})`
+    : '`opencode` on PATH (OPENCODE_BIN is not set)';
+  const v = TESTED_UP_TO;
+  return [
+    `${which} ${problem}. The contract tests need the OpenCode ${v} CLI, the @opencode/plugin pin. Either:`,
+    `- set OPENCODE_BIN to the CLI bundled with OpenCode Desktop while it is on ${v} (on macOS: ~/Library/Application Support/<app folder>/cli/${v}-<arch>-<build>/opencode-cli);`,
+    `- or install it from npm: npm install --prefix <folder> @opencode/cli@${v}, then set OPENCODE_BIN=<folder>/node_modules/@opencode/cli/bin/opencode.exe;`,
+    `- or leave OPENCODE_BIN unset with \`opencode\` ${v} on PATH (\`opencode --version\`).`
+  ].join('\n');
+}
 
 /** This package's root, loaded by the host as a local plugin through its exports. */
 export const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -103,7 +121,8 @@ function readStartup(child: ChildProcess): Promise<{ url: string; password: stri
     child.stderr?.on('data', read);
     child.once('error', (error) => {
       clearTimeout(timer);
-      reject(error);
+      const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
+      reject(missing ? new Error(cliAdvice('was not found'), { cause: error }) : error);
     });
     child.once('exit', (code) => {
       clearTimeout(timer);

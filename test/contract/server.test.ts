@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, symlink } from 'node:fs/promises';
+import { mkdir, readdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Host as HostEntrypoints } from '@opencode/plugin/host';
 import { TESTED_UP_TO } from '../../src/host/compat.js';
 import { locationQuery, PLUGIN_ID, rpcPath, SKILL_ID } from '../../src/host/server.js';
-import { eventually, type Host, OPENCODE_BIN, PACKAGE_ROOT, startHost } from './harness.js';
+import { cliAdvice, eventually, type Host, PACKAGE_ROOT, startHost } from './harness.js';
 
 let host: Host;
 
@@ -25,11 +25,7 @@ function rpc(method: string, input: unknown = {}) {
 describe('OpenCode host contract', () => {
   it('is the pinned OpenCode version', async () => {
     const info = await host.request('GET', '/api/info');
-    assert.equal(
-      info.json.version,
-      TESTED_UP_TO,
-      `${OPENCODE_BIN} is ${info.json.version}; set OPENCODE_BIN to the CLI of ${TESTED_UP_TO}`
-    );
+    assert.equal(info.json.version, TESTED_UP_TO, cliAdvice(`is OpenCode ${info.json.version}`));
   });
 
   it('resolves the GUI part as a plugin.toml folder', () => {
@@ -69,6 +65,23 @@ describe('OpenCode host contract', () => {
     }, 10_000);
     assert.deepEqual(plugin.features, { server: true, rpc: true, gui: true });
     assert.equal(plugin.state.status, 'active');
+  });
+
+  it("ships every file of the window part in the GUI bundle's files", async () => {
+    // Since 2.6.6 `GET /api/plugin/gui?id=<id>&include=files` also returns the text of the GUI
+    // folder's files (JS, JSON, plugin.toml), so a window can load a plugin it cannot read from
+    // disk. A file of another type, or past its size limits (`filesError`), would be left out.
+    await rpc('status');
+    const query = `${locationQuery(host.project)}&id=${PLUGIN_ID}&include=files`;
+    const res = await host.request('GET', `/api/plugin/gui?${query}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.json.data.filesError, undefined);
+    const shipped = (res.json.data.files as { path: string }[]).map((file) => file.path);
+    const needed = (await readdir(path.join(PACKAGE_ROOT, 'gui'))).filter(
+      (name) => name.endsWith('.js') || name === 'plugin.toml'
+    );
+    assert.ok(needed.includes('init.js'));
+    for (const name of needed) assert.ok(shipped.includes(name), `${name} is not in the bundle`);
   });
 
   it('answers RPC as {input} in and {output} out, and serves the studio', async () => {

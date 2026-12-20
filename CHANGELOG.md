@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-19
+## [0.1.0] - 2026-12-20
 
-First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.5) and Node.js 24.16 or newer; the Studio panel uses OpenCode Desktop's experimental GUI plugin API (contract 1.22).
+First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.6) and Node.js 24.16 or newer; the Studio panel uses OpenCode Desktop's experimental GUI plugin API (contract 1.22).
 
 ### Added
 
