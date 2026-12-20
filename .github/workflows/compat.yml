@@ -1,0 +1,128 @@
+name: OpenCode compatibility
+
+# The plugin runs inside whatever OpenCode the user installed, while package.json pins the version
+# CI tests. This run tests the newest OpenCode release and opens an issue when it fails.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: compat
+  cancel-in-progress: false
+
+jobs:
+  compat:
+    name: Test against the latest OpenCode release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/setup@v3
+        with:
+          runtime: node@24.16.0
+          cache: true
+          install: true
+
+      - name: Resolve the latest OpenCode and its effect version
+        id: versions
+        run: |
+          opencode=$(npm view @opencode/plugin version)
+          effect=$(npm view "@opencode/plugin@$opencode" dependencies.effect)
+          pinned=$(node -p "require('./package.json').dependencies['@opencode/plugin']")
+          {
+            echo "opencode=$opencode"
+            echo "effect=$effect"
+            echo "pinned=$pinned"
+          } >> "$GITHUB_OUTPUT"
+
+      # Changes package.json and the lockfile in the runner only; nothing is committed.
+      - name: Install those versions
+        env:
+          OPENCODE: ${{ steps.versions.outputs.opencode }}
+          EFFECT: ${{ steps.versions.outputs.effect }}
+        run: |
+          pnpm add --save-exact "@opencode/plugin@$OPENCODE"
+          pnpm add --save-dev --save-exact "@opencode/client@$OPENCODE" "effect@$EFFECT"
+
+      - name: Install the OpenCode CLI of that release
+        env:
+          OPENCODE: ${{ steps.versions.outputs.opencode }}
+        run: |
+          cli="$RUNNER_TEMP/opencode/node_modules/@opencode/cli"
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/opencode" "@opencode/cli@$OPENCODE"
+          node "$cli/postinstall.mjs"
+          echo "OPENCODE_BIN=$cli/bin/opencode.exe" >> "$GITHUB_ENV"
+
+      # Every suite runs even after one fails, so the issue lists all of them.
+      - name: Typecheck
+        id: typecheck
+        continue-on-error: true
+        timeout-minutes: 10
+        run: pnpm build && pnpm test-types
+
+      - name: Unit tests
+        id: unit
+        continue-on-error: true
+        timeout-minutes: 10
+        run: pnpm test
+
+      - name: Contract tests
+        id: contract
+        continue-on-error: true
+        timeout-minutes: 10
+        run: pnpm test:contract
+
+      - name: Package test
+        id: package
+        continue-on-error: true
+        timeout-minutes: 10
+        run: pnpm test:package
+
+      - name: Report the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE: ${{ steps.versions.outputs.opencode }}
+          PINNED: ${{ steps.versions.outputs.pinned }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TYPECHECK: ${{ steps.typecheck.outcome }}
+          UNIT: ${{ steps.unit.outcome }}
+          CONTRACT: ${{ steps.contract.outcome }}
+          PACKAGE: ${{ steps.package.outcome }}
+        run: |
+          failed=""
+          [ "$TYPECHECK" = success ] || failed="$failed- typecheck"$'\n'
+          [ "$UNIT" = success ] || failed="$failed- unit tests"$'\n'
+          [ "$CONTRACT" = success ] || failed="$failed- contract tests"$'\n'
+          [ "$PACKAGE" = success ] || failed="$failed- package test"$'\n'
+
+          if [ -z "$failed" ]; then
+            {
+              echo "OpenCode $OPENCODE passed the typecheck, unit, contract and package tests."
+              if [ "$OPENCODE" != "$PINNED" ]; then
+                echo
+                echo "The pins are still at $PINNED. Raise the \`@opencode/*\` pins to $OPENCODE and check \`contract\` in gui/plugin.toml."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          title="Compatibility with OpenCode $OPENCODE"
+          body="OpenCode $OPENCODE failed:"$'\n\n'"$failed"$'\n'"Run: $RUN"$'\n\n'"The Desktop GUI part is not covered by CI; try it by hand in OpenCode Desktop $OPENCODE."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
