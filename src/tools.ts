@@ -32,7 +32,8 @@ export interface ToolDeps {
   /** The canvas files of the session's project folder. */
   readonly project: Project;
   /** Asks the window to open the studio on a canvas file (and the artboards just made there). */
-  readonly open: (file: Canvas, artboards?: readonly Artboard[]) => Promise<void>;
+  /** Opens the Studio on `file` for `sessionID`, the session whose agent asked (canvasEvent). */
+  readonly open: (file: Canvas, artboards?: readonly Artboard[], sessionID?: string) => Promise<void>;
   /** Remembers the folder (plugin storage). */
   readonly remember: () => Promise<void>;
   readonly options?: Pick<Options, 'proposals'>;
@@ -365,7 +366,7 @@ export function addTools(editor: ToolEditor, deps: ToolDeps): void {
   };
 
   /** Opens the studio on this file and waits until it is connected with it. */
-  const live = async (file: Canvas) => {
+  const live = async (file: Canvas, sessionID?: string) => {
     const hub = state.hub;
     if (!hub)
       throw new Error(
@@ -373,7 +374,7 @@ export function addTools(editor: ToolEditor, deps: ToolDeps): void {
       );
     if (await isLive(hub, file)) return hub;
     await project.setOpen(file.slug);
-    await deps.open(file);
+    await deps.open(file, [], sessionID);
     const until = Date.now() + OPEN_TIMEOUT_MS;
     while (Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -484,7 +485,7 @@ export function addTools(editor: ToolEditor, deps: ToolDeps): void {
       }
       await project.setOpen(file.slug);
       await deps.remember();
-      await deps.open(file, created);
+      await deps.open(file, created, context?.sessionID);
       const warnings = await reuse(file, artboards.map((artboard) => artboard.html).join('\n'));
       const checked = await designCheck(
         file,
@@ -659,7 +660,7 @@ export function addTools(editor: ToolEditor, deps: ToolDeps): void {
       if (!file.get(id))
         throw new Error(`No artboard "${id}" in the file "${file.fileName}". List them with canvas_list.`);
       return track(context, file, { ...callLabel('capture', nameOf(file, id)), artboard: id }, async () => {
-        const hub = await live(file);
+        const hub = await live(file, context?.sessionID);
         if (!hub.capabilities.capture) throw new Error('This Studio cannot capture images.');
         const image = await hub.capture(hubId(file.key, id), {
           ...(rect ? { rect } : {}),
@@ -741,7 +742,7 @@ export function addTools(editor: ToolEditor, deps: ToolDeps): void {
         }
       }
       file ??= await defaultFile();
-      const hub = await live(file);
+      const hub = await live(file, context?.sessionID);
       if (!hub.capabilities.comments) throw new Error('This Studio does not share comments.');
       // The cursor goes to the commented element.
       const comment = hub.comments().find((entry) => entry.id === commentId);

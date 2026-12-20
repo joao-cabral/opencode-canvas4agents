@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdir, symlink } from 'node:fs/promises';
+import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Host as HostEntrypoints } from '@opencode/plugin/host';
 import { TESTED_UP_TO } from '../../src/host/compat.js';
@@ -39,10 +41,22 @@ describe('OpenCode host contract', () => {
   });
 
   it('selects the Location with location[directory], not directory', async () => {
-    const plain = await host.request('GET', `/api/plugin?directory=${encodeURIComponent(host.project)}`);
-    assert.notEqual(plain.json.location.directory, host.project);
-    const scoped = await host.request('GET', `/api/plugin?${locationQuery(host.project)}`);
-    assert.equal(scoped.json.location.directory, host.project);
+    // A folder other than the one the server runs in, so the default Location cannot answer for it.
+    const other = path.join(path.dirname(host.project), 'other');
+    await mkdir(other);
+    const fallback = await host.request('GET', '/api/plugin');
+    const plain = await host.request('GET', `/api/plugin?directory=${encodeURIComponent(other)}`);
+    assert.equal(plain.json.location.directory, fallback.json.location.directory);
+    assert.notEqual(plain.json.location.directory, other);
+    const scoped = await host.request('GET', `/api/plugin?${locationQuery(other)}`);
+    assert.equal(scoped.json.location.directory, other);
+  });
+
+  it('keeps location[directory] as given, without resolving links', async () => {
+    const link = path.join(path.dirname(host.project), 'link');
+    await symlink(host.project, link, 'junction');
+    const scoped = await host.request('GET', `/api/plugin?${locationQuery(link)}`);
+    assert.equal(scoped.json.location.directory, link);
   });
 
   it('lists the plugin with its server, RPC and GUI parts', async () => {
@@ -108,7 +122,7 @@ describe('OpenCode host contract', () => {
       return list.find((entry: { id: string }) => entry.id === SKILL_ID);
     }, 10_000);
     assert.equal(skill.name, SKILL_ID);
-    assert.match(skill.path, /skills\/canvas4agents-design\/SKILL\.md$/);
+    assert.match(skill.path, /skills[/\\]canvas4agents-design[/\\]SKILL\.md$/);
     assert.match(skill.description, /canvas4agents canvas/);
   });
 });

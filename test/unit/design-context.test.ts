@@ -91,8 +91,8 @@ describe('skills', () => {
   it('ships a skill whose adapter link resolves to a file of the package', async () => {
     const skill = parseSkill(SKILL_FILE, await readFile(SKILL_FILE, 'utf8'));
     assert.equal(skill.name, SKILL_ID);
-    const adapter = /\*\*(\/\S+craft-adapter\.md)\*\*/.exec(skill.content)?.[1];
-    assert.ok(adapter);
+    const adapter = /\*\*([^*]+craft-adapter\.md)\*\*/.exec(skill.content)?.[1];
+    assert.ok(adapter && path.isAbsolute(adapter));
     assert.match(await readFile(adapter, 'utf8'), /^# Adapter: canvas4agents/);
   });
 });

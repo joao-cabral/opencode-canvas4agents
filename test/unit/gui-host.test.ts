@@ -52,3 +52,41 @@ describe('canvasOf', () => {
     assert.equal(canvasOf('http://127.0.0.1:5000/?canvas=nothex'), null);
   });
 });
+
+describe('canvasEventAction', () => {
+  const { canvasEventAction, routeSession } = require('../../gui/host.js') as {
+    canvasEventAction: (data: unknown, routed: { sessionId: string; directory: string }) => string;
+    routeSession: (route: unknown) => string;
+  };
+  const onScreen = { sessionId: 'ses_b', directory: '/work/b' };
+
+  it("opens the Studio for the session on screen's own agent", () => {
+    assert.equal(canvasEventAction({ url: 'u', sessionID: 'ses_b', directory: '/work/b' }, onScreen), 'open');
+  });
+
+  it("never opens it on the screen, nor switches it, for another session's agent", () => {
+    assert.equal(
+      canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/a' }, onScreen),
+      'background'
+    );
+    assert.equal(
+      canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/b' }, onScreen),
+      'background'
+    );
+    assert.equal(
+      canvasEventAction({ url: 'u', sessionID: 'ses_a' }, { sessionId: '', directory: '/work/a' }),
+      'background'
+    );
+  });
+
+  it('opens it as before when the server names no session', () => {
+    assert.equal(canvasEventAction({ url: 'u' }, onScreen), 'open');
+    assert.equal(canvasEventAction(undefined, onScreen), 'open');
+  });
+
+  it('reads the session of a route', () => {
+    assert.equal(routeSession({ kind: 'session', sessionId: 'ses_b', directory: '/w' }), 'ses_b');
+    assert.equal(routeSession({ kind: 'draft', directory: '/w' }), '');
+    assert.equal(routeSession(undefined), '');
+  });
+});
