@@ -18,14 +18,17 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # A release of a version already on npm (such as one published by hand) does nothing: verify and
+  # publish are skipped. Only an exact match from the registry counts as published; an error, an
+  # empty answer or anything else counts as not published, so a lookup failure can never skip a
+  # real release (a real duplicate then fails at `npm publish`).
+  check:
+    name: Check whether the version is on npm
     if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      exists: ${{ steps.npm.outputs.exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,6 +42,49 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           [ "$RELEASE_TAG" = "v$version" ] || { echo "Tag $RELEASE_TAG does not match v$version"; exit 1; }
+
+      - name: Look up the version on npm
+        id: npm
+        shell: bash
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          exists=false
+          for attempt in 1 2 3; do
+            if out=$(npm view "$name@$version" version --registry https://registry.npmjs.org --fetch-retries 1 2>"$RUNNER_TEMP/npm-view.err"); then
+              out="${out#"${out%%[![:space:]]*}"}"
+              out="${out%"${out##*[![:space:]]}"}"
+              [ -n "$version" ] && [ "$out" = "$version" ] && exists=true
+              break
+            fi
+            echo "npm view failed (attempt $attempt):"
+            cat "$RUNNER_TEMP/npm-view.err"
+            # A 404 is a clear "not published": only other errors are worth another try.
+            if grep -q 'code E404' "$RUNNER_TEMP/npm-view.err"; then break; fi
+            [ "$attempt" = 3 ] || sleep 10
+          done
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+          if [ "$exists" = true ]; then
+            echo "::notice title=Already on npm::$name@$version is already published; verify and publish are skipped."
+            echo "$name@$version is already on npm. Nothing was verified or published." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$name@$version is not on npm (or the lookup failed): verifying and publishing it."
+          fi
+
+  verify:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up pnpm
         uses: pnpm/setup@v3
@@ -59,8 +105,10 @@ jobs:
       - name: Check
         run: pnpm check
 
+  # Runs only when every verify job succeeded: a skipped or failed verify skips it.
   publish:
-    needs: verify
+    needs: [check, verify]
+    if: needs.check.outputs.exists == 'false' && needs.verify.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
