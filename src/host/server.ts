@@ -70,7 +70,10 @@ export function rpcPath(method: string): string {
 
 /**
  * The query that selects the Location of an HTTP request: `location[directory]`, as the generated
- * client sends it. A plain `directory` query is ignored and the server's default Location answers.
+ * client sends it. A plain `directory` query is ignored and the server's default Location answers:
+ * the folder `opencode serve` runs in, with links resolved (a server started in macOS's
+ * `/var/folders/...` answers `/private/var/folders/...`). The `location[directory]` value is kept
+ * as given, links included: a folder asked for through a link answers with the link's path.
  */
 export function locationQuery(directory: string): string {
   return `location%5Bdirectory%5D=${encodeURIComponent(directory)}`;
