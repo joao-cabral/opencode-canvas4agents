@@ -10,7 +10,8 @@ export const Canvas = Rpc.define({
     /**
      * Where the studio and the live hub listen, and the canvas to show: the one of `directory`
      * (the folder of the session on screen), else the most recently changed canvas with
-     * artboards, else this Location's.
+     * artboards, else this Location's. `url` is that canvas's panel address (`/p/<token>/`), which
+     * reaches that project only.
      */
     status: {
       input: {

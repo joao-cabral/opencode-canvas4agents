@@ -1,7 +1,7 @@
 // Serves the built studio outside OpenCode, on the canvas of a folder (sample artboards when it has
 // none), to try the page in a browser: pnpm build && pnpm studio [folder] [other folders...]
-// The other folders' canvases are known to the server as they are (empty ones too), to try
-// switching canvas: post `{ type: 'canvas', key }` as an `opencode:message` event in the page.
+// The first address shows every project the server knows, with the project switcher; each panel
+// address shows one folder only, as the OpenCode panel does.
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,7 @@ const folder = process.argv[2]
   ? path.resolve(process.argv[2])
   : await mkdtemp(path.join(tmpdir(), 'canvas4agents studio-'));
 const state = runtime(DEFAULTS.designs);
-await startStudio(state, (message) => console.log(message));
+await startStudio(state, (message) => console.log(message), { unscoped: true });
 const canvas = state.workspace.open(folder);
 
 if (!(await canvas.exists())) {
@@ -29,10 +29,10 @@ if (!(await canvas.exists())) {
   );
 }
 
-console.log(`canvas of ${folder}`);
-console.log(studioUrl(state, canvas.key));
+console.log(`every project: ${state.url}?canvas=${canvas.key}`);
+console.log(`panel of ${folder}: ${studioUrl(state, canvas.key)}`);
 for (const other of process.argv.slice(3)) {
   const known = state.workspace.open(path.resolve(other));
   await known.sync(0);
-  console.log(`also ${known.directory}: key ${known.key}`);
+  console.log(`panel of ${known.directory}: ${studioUrl(state, known.key)}`);
 }

@@ -88,8 +88,9 @@ describe('OpenCode host contract', () => {
     const res = await rpc('status');
     assert.equal(res.status, 200);
     const { url, hubPort } = res.json.output;
-    // The session folder's canvas, even before it has artboards (the Studio shows it empty).
-    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/\?canvas=[0-9a-f]{12}$/);
+    // The session folder's canvas, even before it has artboards (the Studio shows it empty), at its
+    // panel's address.
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/p\/[A-Za-z0-9_-]{24}\/\?canvas=[0-9a-f]{12}$/);
     assert.ok(hubPort > 0);
     const page = await fetch(url);
     assert.equal(page.status, 200);
@@ -97,6 +98,28 @@ describe('OpenCode host contract', () => {
     const other = await rpc('status', { directory: host.project });
     assert.equal(other.status, 200);
     assert.equal(other.json.output.key, res.json.output.key);
+  });
+
+  it("hands each folder a panel address that reaches that folder's canvas only", async () => {
+    const own = (await rpc('status', { directory: host.project })).json.output;
+    const folder = path.join(path.dirname(host.project), 'panel-other');
+    await mkdir(folder, { recursive: true });
+    const theirs = (await rpc('status', { directory: folder })).json.output;
+    assert.notEqual(theirs.key, own.key);
+    assert.notEqual(new URL(theirs.url).pathname, new URL(own.url).pathname);
+    // The same folder gets the same address again.
+    assert.equal((await rpc('status', { directory: host.project })).json.output.url, own.url);
+    const state = async (url: string, query = '') => fetch(new URL(`api/state${query}`, url));
+    const listed = (await (await state(own.url, '?scope=project')).json()) as { projects: { key: string }[] };
+    assert.deepEqual(
+      listed.projects.map((project: { key: string }) => project.key),
+      [own.key]
+    );
+    assert.equal((await state(own.url, `?project=${theirs.key}`)).status, 403);
+    assert.equal((await state(theirs.url, `?project=${own.key}`)).status, 403);
+    assert.equal((await fetch(new URL(`api/canvases/${theirs.key}/files`, own.url))).status, 403);
+    // Outside a panel the API answers nothing.
+    assert.equal((await fetch(new URL('/api/state', own.url))).status, 403);
   });
 
   it("answers the index of the session folder's canvas for mentions and the pill", async () => {

@@ -62,8 +62,8 @@ exports.ACTIVE_SECONDS = 1
  * before the page and before any window keybind: a command bound to the same keys, `editable` or
  * not, never runs, and the types offer no zoom control for embeds (`BrowserTab.SetZoom` and
  * `Zoom()` exist only for the app's browser tabs, `Embeds` has neither). So the window cannot
- * stop it, read it or reset it; the page undoes it instead (studio/src/page-zoom.ts) and turns
- * each step into a canvas zoom.
+ * stop it, read it or reset it; the page undoes it instead (the core's page zoom shell,
+ * studio/src/shell.ts) and turns each step into a canvas zoom.
  *
  * These commands still bind the same keys, for when the side region has the keyboard outside the
  * embed (`Layout.RegionFocused`); elsewhere they decline the key. They post the message to the
@@ -103,9 +103,6 @@ exports.panelMessage = (panel) =>
   panel && panel.width > 0 && panel.height > 0
     ? { type: "panel", width: panel.width, height: panel.height }
     : null
-
-/** DEBUG (temporary): the studio address with the input diagnostic on (studio/src/debug.ts). */
-exports.withDebug = (url) => `${url}${url.includes("?") ? "&" : "?"}debug=1`
 
 /**
  * The folder on screen comes from `App.Route()` and `App.RouteChanged` (contract 1.22): a route
@@ -159,11 +156,18 @@ exports.CHANGED_EVENT = "rpc.canvas4agents.changed"
  */
 exports.MENTION_ICON = "dot-grid"
 
-/** The canvas key in a studio address (`?canvas=<key>`), or null. */
+/**
+ * The canvas key in a studio address (`?canvas=<key>`), or null. The server part hands out panel
+ * addresses (`/p/<token>/?canvas=<key>`) that reach that canvas only, so the window loads another
+ * address to show another canvas.
+ */
 exports.canvasOf = (url) => {
   const match = /[?&]canvas=([0-9a-f]{12})(?:&|$)/.exec(url || "")
   return match ? match[1] : null
 }
+
+/** A studio address without its query: the panel it loads (`http://127.0.0.1:<port>/p/<token>/`). */
+exports.panelOf = (url) => String(url || "").split(/[?#]/)[0]
 
 /** The session of a route, or "" (a draft, Home, Settings, or no route). */
 exports.routeSession = (route) => (route && typeof route.sessionId === "string" ? route.sessionId : "")

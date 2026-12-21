@@ -129,12 +129,30 @@ describe('noteFor', () => {
     );
   });
 
-  it('adds nothing for selection and files messages', () => {
+  it('tells the agent where the user moved an artboard and to read the layout again', () => {
+    const note = noteFor({
+      type: 'move',
+      artboard: 'main:checkout',
+      name: 'Checkout',
+      file: 'Main',
+      place: 'row 2, column 1'
+    });
+    assert.equal(note?.title, 'Moved Checkout');
+    assert.match(
+      note?.text ?? '',
+      /moved artboard "Checkout" \(id main:checkout\) in the file "Main" .*: it is now in row 2, column 1\./
+    );
+    assert.match(note?.text ?? '', /layoutVersion with canvas_describe without an id/);
+    assert.doesNotMatch(noteFor({ type: 'move', artboard: 'main:a', name: 'A' })?.text ?? '', /it is now in/);
+  });
+
+  it('adds nothing for selection, files and comments messages', () => {
     assert.equal(
       noteFor({ type: 'selection', project: 'p', artboard: 'a', name: 'A', tag: 'b', nodeId: '0' }),
       null
     );
     assert.equal(noteFor({ type: 'files', project: 'p' }), null);
+    assert.equal(noteFor({ type: 'comments', project: 'p', file: 'main', comments: [] }), null);
   });
 
   it('adds nothing for activity, incomplete or unknown messages', () => {

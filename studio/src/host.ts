@@ -4,8 +4,8 @@
 // Out: OpenCode Desktop injects `window.opencode` once its web engine has started, which can be
 // after this page's scripts ran, so it is checked on every send. Without it (or in a plain
 // browser) the plugin's server queues the message for the window (`POST /api/message`, drained by
-// the `take` RPC). The Studio runs in the shell's iframe (page-zoom.ts) and the host injects the
-// bridge in the top document.
+// the `take` RPC). The Studio runs in the frame of the core's page zoom shell (shell.ts) and the
+// host injects the bridge in the top document. Requests go under the panel's prefix (panel.ts).
 //
 // In: the window's `Embeds.PostMessage` arrives as an `opencode:message` event in the top
 // document; the shell dispatches it again in the Studio's window. Desktop keeps some keys for
@@ -22,9 +22,9 @@ import type {
   StudioInMessage,
   StudioOutMessage
 } from '@canvas4agents/studio';
-import { debugEvent } from './debug.js';
 import { designNote } from './design-message.js';
-import { onPageZoomStep, zoomCanvasBy } from './zoom-input.js';
+import { chord, handledKeys, zoomClaims } from './keys.js';
+import { panelBase } from './panel.js';
 
 declare global {
   interface Window {
@@ -46,13 +46,18 @@ function bridge(): { postMessage: (payload: unknown) => void } | undefined {
     : undefined;
 }
 
+/** An API path under the panel's prefix. */
+export function api(path: string): string {
+  return `${panelBase(location.pathname)}${path}`;
+}
+
 export async function post(message: OutMessage): Promise<boolean> {
   const host = bridge();
   if (host) {
     host.postMessage(message);
     return true;
   }
-  const res = await fetch('/api/message', {
+  const res = await fetch(api('/api/message'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(message)
@@ -63,7 +68,7 @@ export async function post(message: OutMessage): Promise<boolean> {
 /** Whether the project has the Impeccable skill (`GET /api/skills/<project key>`). */
 async function hasImpeccable(project: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/skills/${encodeURIComponent(project)}`);
+    const res = await fetch(api(`/api/skills/${encodeURIComponent(project)}`));
     return res.ok && ((await res.json()) as { impeccable?: unknown }).impeccable === true;
   } catch {
     return false;
@@ -109,35 +114,15 @@ export function watchActivity(): () => void {
   };
 }
 
-/** A key the page itself handled this recently is not handled again when its message comes. */
-const SAME_KEY_MS = 400;
-
-/** The key each message stands for, as `KeyboardEvent.code` with its modifiers. */
-const MESSAGE_KEYS: Record<string, string> = {
-  'zoom:in': 'mod+Equal',
-  'zoom:out': 'mod+Minus',
-  'zoom:reset': 'mod+Digit0',
-  'zoom:fit': 'shift+Digit1',
-  'view:toggle': 'shift+Digit2'
-};
-
-const handled = new Map<string, number>();
+const handled = handledKeys();
+const claims = zoomClaims();
 
 /**
- * A zoom key may reach the canvas twice: as the page zoom step the shell undid (page-zoom.ts) and
- * as the window command's message. The first to come within `SAME_KEY_MS` zooms the canvas.
+ * Whether `source` may zoom the canvas now (keys.ts): a page zoom step (`onPageZoomStep` of the
+ * Studio, which skips the step on `false`) or the window's zoom message for the same key.
  */
-const zoomedBy: { source?: 'page' | 'message'; at: number } = { at: Number.NEGATIVE_INFINITY };
-
-export function claimZoom(source: 'page' | 'message', now = performance.now()): boolean {
-  if (zoomedBy.source && zoomedBy.source !== source && now - zoomedBy.at < SAME_KEY_MS) return false;
-  zoomedBy.source = source;
-  zoomedBy.at = now;
-  return true;
-}
-
-function chord(event: KeyboardEvent) {
-  return `${event.metaKey || event.ctrlKey ? 'mod+' : ''}${event.shiftKey ? 'shift+' : ''}${event.code}`;
+export function claimZoom(source: 'page' | 'message'): boolean {
+  return claims(source, performance.now());
 }
 
 /**
@@ -178,12 +163,15 @@ export async function download(name: string, blob: Blob): Promise<StudioDownload
   if (!bridge()) return false;
   const project = projectShown();
   if (!project) throw new Error('no project shown');
-  const res = await fetch(`/api/exports/${encodeURIComponent(project)}?name=${encodeURIComponent(name)}`, {
-    method: 'POST',
-    // The server takes an export only with a type of its own, as `httpStudioApi().saveExport` sends.
-    headers: { 'content-type': blob.type || 'application/octet-stream' },
-    body: blob
-  });
+  const res = await fetch(
+    api(`/api/exports/${encodeURIComponent(project)}?name=${encodeURIComponent(name)}`),
+    {
+      method: 'POST',
+      // The server takes an export only with a type of its own, as `httpStudioApi().saveExport` sends.
+      headers: { 'content-type': blob.type || 'application/octet-stream' },
+      body: blob
+    }
+  );
   const answer = (await res.json().catch(() => ({}))) as { path?: unknown; error?: unknown };
   // The Studio's status line changes next: the window draws the embed for a moment.
   activity(true);
@@ -219,29 +207,19 @@ export function openCodeHost(): StudioHostAdapter {
     for (const listener of [...listeners]) listener(message);
   };
   window.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented) handled.set(chord(event), performance.now());
+    if (event.defaultPrevented) handled.handled(chord(event), performance.now());
   });
   window.addEventListener('opencode:message', (event) => {
     const raw = (event as CustomEvent).detail as { type?: unknown; action?: unknown } | undefined;
     const message = inMessage(raw);
     if (!message) return;
-    const key =
-      typeof raw?.action === 'string' ? MESSAGE_KEYS[`${String(raw.type)}:${raw.action}`] : undefined;
-    if (key && performance.now() - (handled.get(key) ?? Number.NEGATIVE_INFINITY) < SAME_KEY_MS) return;
+    if (handled.seen(String(raw?.type), raw?.action, performance.now())) return;
     if (message.type === 'zoom' && raw?.action !== 'fit' && !claimZoom('message')) return;
     if (message.type === 'canvas') {
       shownProject = message.project;
       followInTop(message.project);
     }
-    debugEvent({ type: 'host-message', message: message.type });
     emit(message);
-  });
-  // The page zoom steps the shell undid zoom the canvas instead; a jump back to 100% is the
-  // canvas's own reset.
-  onPageZoomStep((step) => {
-    if (!claimZoom('page')) return;
-    if (step.kind === 'reset') emit({ type: 'zoom', action: 'reset' });
-    else zoomCanvasBy(step.ratio);
   });
   return {
     post: async (message) =>

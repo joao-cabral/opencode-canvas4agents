@@ -72,6 +72,15 @@ function noteFor(message) {
         `. Continue from this one: read it with canvas_describe or canvas_read before changing it.`,
     }
   }
+  if (message.type === "move") {
+    const place = str(message.place, 200)
+    return {
+      title: `Moved ${name}`,
+      text:
+        `The user moved ${where} by hand${place ? `: it is now in ${place}` : ""}. ` +
+        `The layout changed: before arranging artboards, get the new layoutVersion with canvas_describe without an id.`,
+    }
+  }
   if (message.type === "design" && message.command === "fix") {
     const findings = (Array.isArray(message.findings) ? message.findings : [])
       .slice(0, 12)
