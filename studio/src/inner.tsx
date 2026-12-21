@@ -1,24 +1,28 @@
-// The Studio itself (@canvas4agents/studio), inside the shell's iframe (page-zoom.ts) or on its own,
-// with the OpenCode host adapter (host.ts).
+// The Studio itself (@canvas4agents/studio), in the frame of the page zoom shell (shell.ts), with
+// the OpenCode host adapter (host.ts). In a panel (`/p/<token>/`, panel.ts) it stays on the
+// panel's project; the server limits the routes to it too (src/studio.ts).
 import 'canvas4agents/react/styles.css';
 import '@canvas4agents/studio/styles.css';
-import { httpStudioApi, mountStudio } from '@canvas4agents/studio';
-import { watchInput } from './debug.js';
-import { activity, followView, openCodeHost, watchActivity } from './host.js';
-import { startZoomInput } from './zoom-input.js';
+import { httpStudioApi, mountStudio, startPageZoomInput } from '@canvas4agents/studio';
+import { activity, claimZoom, followView, openCodeHost, watchActivity } from './host.js';
+import { panelBase } from './panel.js';
 
 // The Studio is always dark; popovers render in <body>, so the theme class goes on <html>.
 document.documentElement.classList.add('c4a-dark');
-watchInput('studio');
-startZoomInput();
+startPageZoomInput();
 watchActivity();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
+const base = panelBase(location.pathname);
+const project = new URLSearchParams(location.search).get('canvas');
 mountStudio(root, {
-  api: httpStudioApi(),
+  api: httpStudioApi({ base }),
   host: openCodeHost(),
+  ...(base ? { lockProject: true, ...(project ? { project } : {}) } : {}),
   // A tooltip that shows or hides changes the frame: the window must draw it.
   canvasHost: { onTooltipChange: () => activity(true) },
-  onViewChange: followView
+  onViewChange: followView,
+  // A zoom key the window's command already turned into a canvas zoom is not applied twice.
+  onPageZoomStep: () => claimZoom('page')
 });

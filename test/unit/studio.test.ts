@@ -3,7 +3,7 @@
 // its own routes and runtime.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,12 +11,12 @@ import { after, before, describe, it } from 'node:test';
 import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
-  DEBUG_ENV,
-  DEBUG_LOG,
   designOf,
   enqueue,
   findingsOf,
   INBOX_LIMIT,
+  PANEL_PREFIX,
+  panelToken,
   type Runtime,
   runtime,
   STUDIO_ROOT,
@@ -55,6 +55,11 @@ function call(
 }
 
 const own = () => `http://${new URL(state.url ?? '').host}`;
+const ownOrigin = own;
+/** The panel of the project: every API request of its page goes under this prefix. */
+const panel = () => `${PANEL_PREFIX}${panelToken(state, project.key)}`;
+/** An API path as the panel's page requests it. */
+const api = (pathname: string) => `${panel()}${pathname}`;
 const JSON_TYPE = 'application/json';
 
 before(async () => {
@@ -76,6 +81,9 @@ describe('studio server', () => {
     const page = await call('GET', '/');
     assert.equal(page.status, 200);
     assert.match(page.body, /canvas4agents studio/);
+    const inPanel = await call('GET', `${panel()}/?canvas=${project.key}`);
+    assert.equal(inPanel.status, 200);
+    assert.equal(inPanel.body, page.body);
     const asset = /src="(\/assets\/[^"]+\.js)"/.exec(page.body)?.[1] ?? '';
     const script = await call('GET', asset);
     assert.equal(script.status, 200);
@@ -83,15 +91,19 @@ describe('studio server', () => {
     assert.equal((await call('GET', '/..%2f..%2fpackage.json')).status, 404);
   });
 
-  it('lists the projects of the workspace with the live hub', async () => {
-    const listed = JSON.parse((await call('GET', '/api/state')).body);
+  it("lists the panel's project with the live hub, at the panel's address", async () => {
+    const listed = JSON.parse((await call('GET', api('/api/state'))).body);
     assert.equal(typeof listed.hubPort, 'number');
     assert.deepEqual(
       listed.projects.map((entry: { key: string }) => entry.key),
       [project.key]
     );
-    assert.equal(studioUrl(state, project.key), `${state.url}?canvas=${project.key}`);
-    assert.equal(studioUrl(state, project.key, 'main'), `${state.url}?canvas=${project.key}&file=main`);
+    assert.equal(studioUrl(state, project.key), `${state.url}${panel().slice(1)}/?canvas=${project.key}`);
+    assert.equal(
+      studioUrl(state, project.key, 'main'),
+      `${state.url}${panel().slice(1)}/?canvas=${project.key}&file=main`
+    );
+    assert.equal(studioUrl(state), state.url);
   });
 
   it("shows the session folder's canvas, else the one with artboards that changed last", async () => {
@@ -114,78 +126,68 @@ describe('studio server', () => {
       nodeId: '0'
     };
     findingsOf(state).set(project.key, 'main', ['home'], [finding]);
-    const listed = JSON.parse((await call('GET', `/api/state?project=${project.key}`)).body);
+    const listed = JSON.parse((await call('GET', api(`/api/state?project=${project.key}`))).body);
     assert.deepEqual(listed.projects[0].findings, { home: [finding] });
     findingsOf(state).set(project.key, 'main', ['home'], []);
   });
 
   it('answers the design skills of a project, for the Design menu', async () => {
     designOf(state).configure('off');
-    const answer = await call('GET', `/api/skills/${project.key}`);
+    const answer = await call('GET', api(`/api/skills/${project.key}`));
     assert.equal(answer.status, 200);
     const skills = JSON.parse(answer.body);
     assert.equal(typeof skills.impeccable, 'boolean');
     assert.equal(typeof skills.craft, 'boolean');
-    assert.equal((await call('GET', '/api/skills/000000000000')).status, 404);
+    assert.equal((await call('GET', api('/api/skills/000000000000'))).status, 403);
   });
 
   it('refuses changes from other origins and requests for other host names', async () => {
     const body = JSON.stringify({ html: 'x', baseVersion: 'x' });
-    const artboard = `/api/canvases/${canvas.key}/artboards/home`;
+    const artboard = api(`/api/canvases/${canvas.key}/artboards/home`);
     assert.equal((await call('PUT', artboard, { body, origin: 'https://example.com' })).status, 403);
     assert.equal(
-      (await call('POST', '/api/message', { body: '{}', origin: 'https://example.com' })).status,
-      403
-    );
-    assert.equal(
-      (await call('POST', '/api/debug', { body: '[]', origin: 'https://example.com' })).status,
+      (await call('POST', api('/api/message'), { body: '{}', origin: 'https://example.com' })).status,
       403
     );
     const port = new URL(state.url ?? '').port;
-    assert.equal((await call('GET', '/api/state', { host: `rebound.example:${port}` })).status, 421);
+    assert.equal((await call('GET', api('/api/state'), { host: `rebound.example:${port}` })).status, 421);
     assert.equal(
-      (await call('GET', `/api/skills/${project.key}`, { host: `rebound.example:${port}` })).status,
+      (await call('GET', api(`/api/skills/${project.key}`), { host: `rebound.example:${port}` })).status,
       421
     );
-  });
-
-  it('takes debug entries only from the page, and writes them only when the environment asks', async () => {
-    const size = async () => (existsSync(DEBUG_LOG) ? (await stat(DEBUG_LOG)).size : 0);
-    const initial = await size();
-    const saved = process.env[DEBUG_ENV];
-    delete process.env[DEBUG_ENV];
-    try {
-      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]' })).status, 403);
-      assert.equal((await call('POST', '/api/debug', { body: '[{"type":"x"}]', origin: own() })).status, 204);
-      assert.equal(await size(), initial);
-    } finally {
-      if (saved !== undefined) process.env[DEBUG_ENV] = saved;
-    }
+    assert.equal((await call('GET', '/', { host: `rebound.example:${port}` })).status, 421);
   });
 
   it('queues messages from the page itself, one activity at a time', async () => {
     state.inbox.splice(0);
-    const post = (body: string) => call('POST', '/api/message', { body, origin: own(), type: JSON_TYPE });
+    const post = (body: string) =>
+      call('POST', api('/api/message'), { body, origin: own(), type: JSON_TYPE });
     assert.equal((await post('{"type":"artboard"}')).status, 204);
     assert.equal((await post('{"type":"activity"}')).status, 204);
     assert.equal((await post('{"type":"activity"}')).status, 204);
     assert.equal((await post('[1]')).status, 400);
     assert.equal((await post('not json')).status, 400);
     // A form of another site could send a body without this type; the core refuses it.
-    assert.equal((await call('POST', '/api/message', { body: '{"type":"x"}', origin: own() })).status, 415);
     assert.equal(
-      (await call('POST', '/api/message', { body: '{"type":"x"}', origin: own(), type: 'text/plain' }))
+      (await call('POST', api('/api/message'), { body: '{"type":"x"}', origin: own() })).status,
+      415
+    );
+    assert.equal(
+      (await call('POST', api('/api/message'), { body: '{"type":"x"}', origin: own(), type: 'text/plain' }))
         .status,
       415
     );
     assert.deepEqual(state.inbox, ['{"type":"artboard"}', '{"type":"activity"}']);
   });
 
-  it('swaps in a new handler when it starts again, keeping its address', async () => {
+  it('swaps in a new handler when it starts again, keeping its address and its panels', async () => {
     const url = state.url;
+    const address = studioUrl(state, project.key);
     await startStudio(state, () => {});
     assert.equal(state.url, url);
     assert.equal(state.http?.listenerCount('request'), 1);
+    assert.equal(studioUrl(state, project.key), address);
+    assert.equal((await call('GET', api('/api/state'))).status, 200);
   });
 });
 
@@ -196,7 +198,7 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
     body: string | Buffer,
     options: { origin?: string; key?: string; type?: string } = {}
   ) =>
-    call('POST', `/api/exports/${options.key ?? project.key}?name=${encodeURIComponent(name)}`, {
+    call('POST', api(`/api/exports/${options.key ?? project.key}?name=${encodeURIComponent(name)}`), {
       body,
       origin: options.origin ?? own(),
       type: options.type ?? 'image/png'
@@ -210,7 +212,7 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
     assert.equal(JSON.parse(second.body).path, '.canvas4agents/exports/home-2.png');
     assert.deepEqual((await readFile(path.join(exports, 'home.png')))[1], 0x50);
     assert.equal(await readFile(path.join(exports, 'home-2.png'), 'utf8'), 'again');
-    const listed = JSON.parse((await call('GET', `/api/exports/${project.key}`)).body);
+    const listed = JSON.parse((await call('GET', api(`/api/exports/${project.key}`))).body);
     assert.equal(listed.open, true);
     assert.deepEqual(listed.exports.map((entry: { name: string }) => entry.name).sort(), [
       'home-2.png',
@@ -222,15 +224,18 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
     for (const name of ['../escape.png', 'a/b.png', '/tmp/abs.png', '.hidden.png', 'run.sh', 'x..png']) {
       assert.equal((await save(name, 'x')).status, 400, name);
     }
-    assert.equal((await save('x.png', 'x', { key: '000000000000' })).status, 404);
+    assert.equal((await save('x.png', 'x', { key: '000000000000' })).status, 403);
     assert.equal((await save('evil.png', 'x', { origin: 'https://example.com' })).status, 403);
     assert.equal((await save('null.png', 'x', { origin: 'null' })).status, 403);
     assert.equal((await save('plain.png', 'x', { type: 'text/plain' })).status, 415);
     assert.equal((await save('none.png', 'x', { type: '' })).status, 415);
     const port = new URL(state.url ?? '').port;
     const rebound = { body: 'x', host: `rebound.example:${port}` };
-    assert.equal((await call('POST', `/api/exports/${project.key}?name=rebound.png`, rebound)).status, 421);
-    assert.equal((await call('GET', `/api/exports/${project.key}`, { host: rebound.host })).status, 421);
+    assert.equal(
+      (await call('POST', api(`/api/exports/${project.key}?name=rebound.png`), rebound)).status,
+      421
+    );
+    assert.equal((await call('GET', api(`/api/exports/${project.key}`), { host: rebound.host })).status, 421);
     const saved = await readdir(exports);
     for (const name of [
       'escape.png',
@@ -251,7 +256,7 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
   it('open and reveal only for the Studio page itself', async () => {
     const body = JSON.stringify({ path: '.canvas4agents/exports/missing.png' });
     const ask = (action: string, headers: { origin?: string; type?: string; body?: string }) =>
-      call('POST', `/api/exports/${project.key}/${action}`, { body, type: JSON_TYPE, ...headers });
+      call('POST', api(`/api/exports/${project.key}/${action}`), { body, type: JSON_TYPE, ...headers });
     for (const action of ['open', 'reveal']) {
       assert.equal((await ask(action, {})).status, 403, `${action} without Origin`);
       assert.equal((await ask(action, { origin: 'https://example.com' })).status, 403);
@@ -271,12 +276,143 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
     await linked.sync(0);
     await mkdir(path.join(root, 'linked', '.canvas4agents'), { recursive: true });
     await symlink(elsewhere, path.join(root, 'linked', '.canvas4agents', 'exports'));
+    // Through the linked project's own panel, so the core's link check answers, not the panel's.
+    const own = `${PANEL_PREFIX}${panelToken(state, linked.key)}/api/exports/${linked.key}`;
     try {
-      assert.equal((await save('x.png', 'x', { key: linked.key })).status, 403);
-      assert.equal((await call('GET', `/api/exports/${linked.key}`)).status, 403);
+      assert.equal(
+        (await call('POST', `${own}?name=x.png`, { body: 'x', origin: ownOrigin(), type: 'image/png' }))
+          .status,
+        403
+      );
+      assert.equal((await call('GET', own)).status, 403);
       assert.deepEqual(await readdir(elsewhere), []);
     } finally {
       await rm(elsewhere, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('panels: one project per panel address', () => {
+  const otherRoot = path.join(root, 'other');
+  const other = state.workspace.open(otherRoot);
+  /** The other project's file "Main", whose key the routes of files take. */
+  let otherFile: CanvasFile;
+
+  before(async () => {
+    otherFile = await other.recent();
+    await otherFile.create([{ name: 'Secret', html: '<h1>secret</h1>' }]);
+  });
+
+  it("lists only the panel's project, and refuses another one asked by key", async () => {
+    const listed = JSON.parse((await call('GET', api('/api/state'))).body);
+    assert.deepEqual(
+      listed.projects.map((entry: { key: string }) => entry.key),
+      [project.key]
+    );
+    assert.equal((await call('GET', api(`/api/state?project=${other.key}`))).status, 403);
+    assert.equal((await call('GET', api(`/api/state?project=${other.key}&scope=project`))).status, 403);
+    // The other panel reaches its own project, and only it.
+    const theirs = `${PANEL_PREFIX}${panelToken(state, other.key)}`;
+    const shown = JSON.parse((await call('GET', `${theirs}/api/state?scope=project`)).body);
+    assert.deepEqual(
+      shown.projects.map((entry: { key: string }) => entry.key),
+      [other.key]
+    );
+    assert.equal((await call('GET', `${theirs}/api/state?project=${project.key}`)).status, 403);
+  });
+
+  it("refuses every route of another project's or file's key", async () => {
+    const json = { origin: own(), type: JSON_TYPE };
+    const routes: [string, string, { body?: string; origin?: string; type?: string }][] = [
+      ['GET', `/api/canvases/${other.key}/files`, {}],
+      ['POST', `/api/canvases/${other.key}/files`, { ...json, body: '{"name":"X"}' }],
+      ['POST', `/api/canvases/${other.key}/open`, { ...json, body: '{"file":"main"}' }],
+      ['GET', `/api/canvases/${other.key}/components`, {}],
+      ['GET', `/api/canvases/${other.key}/activity`, {}],
+      ['POST', `/api/canvases/${other.key}/stop`, { ...json, body: '{}' }],
+      ['GET', `/api/canvases/${otherFile.key}/artboards/secret`, {}],
+      [
+        'PUT',
+        `/api/canvases/${otherFile.key}/artboards/secret`,
+        { ...json, body: '{"html":"x","baseVersion":"x"}' }
+      ],
+      ['DELETE', `/api/canvases/${otherFile.key}/artboards/secret`, { origin: own() }],
+      ['POST', `/api/canvases/${otherFile.key}/artboards`, { ...json, body: '{"name":"X"}' }],
+      ['GET', `/api/canvases/${otherFile.key}/comments`, {}],
+      ['PUT', `/api/canvases/${otherFile.key}/comments`, { ...json, body: '{"comments":[]}' }],
+      ['POST', `/api/canvases/${otherFile.key}/keep`, { ...json, body: '{"id":"secret"}' }],
+      ['POST', `/api/canvases/${otherFile.key}/restore`, { ...json, body: '{"trash":"x"}' }],
+      ['POST', `/api/canvases/${otherFile.key}/arrange`, { ...json, body: '{"moves":[],"baseVersion":"x"}' }],
+      ['GET', `/api/exports/${other.key}`, {}],
+      ['POST', `/api/exports/${other.key}?name=x.png`, { origin: own(), type: 'image/png', body: 'x' }],
+      [
+        'POST',
+        `/api/exports/${other.key}/open`,
+        { ...json, body: '{"path":".canvas4agents/exports/x.png"}' }
+      ],
+      [
+        'POST',
+        `/api/exports/${other.key}/reveal`,
+        { ...json, body: '{"path":".canvas4agents/exports/x.png"}' }
+      ],
+      ['GET', `/api/skills/${other.key}`, {}],
+      ['POST', '/api/message', { ...json, body: JSON.stringify({ type: 'artboard', project: other.key }) }]
+    ];
+    state.inbox.splice(0);
+    for (const [method, pathname, options] of routes) {
+      assert.equal((await call(method, api(pathname), options)).status, 403, `${method} ${pathname}`);
+    }
+    assert.deepEqual(state.inbox, []);
+    assert.equal(await otherFile.read('secret').then((artboard) => artboard?.html), '<h1>secret</h1>');
+    // Its own project's routes still answer.
+    assert.equal((await call('GET', api(`/api/canvases/${canvas.key}/comments`))).status, 200);
+  });
+
+  it('refuses requests outside a panel, and unknown panels', async () => {
+    for (const pathname of [
+      '/api/state',
+      `/api/state?project=${project.key}`,
+      `/api/canvases/${canvas.key}/comments`,
+      `/api/skills/${project.key}`,
+      `/p/${'x'.repeat(24)}/api/state`,
+      `/p/${'x'.repeat(24)}/`
+    ]) {
+      assert.equal((await call('GET', pathname)).status, 403, pathname);
+    }
+    const message = { body: '{"type":"artboard"}', origin: own(), type: JSON_TYPE };
+    assert.equal((await call('POST', '/api/message', message)).status, 403);
+    // The page's files are no secret.
+    assert.equal((await call('GET', '/favicon.ico')).status, 404);
+  });
+
+  it('gives each project one token that a rebuilt runtime keeps', () => {
+    const token = panelToken(state, project.key);
+    assert.match(token, /^[A-Za-z0-9_-]{24}$/);
+    assert.equal(panelToken(state, project.key), token);
+    assert.notEqual(panelToken(state, other.key), token);
+    const key = Symbol.for('opencode-canvas4agents');
+    const scope = globalThis as Record<symbol, unknown>;
+    const saved = scope[key];
+    try {
+      scope[key] = { workspace: { stale: true }, inbox: [], panels: new Map([[token, project.key]]) };
+      assert.equal(panelToken(runtime('designs'), project.key), token);
+    } finally {
+      scope[key] = saved;
+    }
+  });
+
+  it('reaches every project outside panels when started unscoped (pnpm studio)', async () => {
+    await startStudio(state, () => {}, { unscoped: true });
+    try {
+      const listed = JSON.parse((await call('GET', '/api/state')).body);
+      assert.deepEqual(
+        listed.projects.map((entry: { key: string }) => entry.key).sort(),
+        [project.key, other.key].sort()
+      );
+      // A panel stays on its project.
+      assert.equal((await call('GET', api(`/api/state?project=${other.key}`))).status, 403);
+    } finally {
+      await startStudio(state, () => {});
     }
   });
 });

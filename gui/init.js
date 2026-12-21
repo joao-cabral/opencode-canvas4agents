@@ -37,8 +37,11 @@ module.exports = plugin.defineWindow((ctx) => {
     error: null,
     opening: false,
     typing: false,
-    /** The note of the selected element in the composer: `{ id, directory }`. */
-    elementNote: null,
+    /**
+     * Notes the composer keeps one of, by kind: the selected element's and the latest move of an
+     * artboard (`{ id, directory }` each).
+     */
+    notes: { element: null, move: null },
     activeUntil: 0,
     /** The panel's size in points as last drawn. */
     panel: null,
@@ -52,6 +55,8 @@ module.exports = plugin.defineWindow((ctx) => {
     selection: null,
     /** When a prompt went out, per folder: "agent working" until the server says (mentions.busyOf). */
     submittedAt: new Map(),
+    /** Studio addresses another session's agent asked for, by session, opened when it is routed. */
+    pending: new Map(),
   }
 
   function fail(message) {
@@ -80,19 +85,26 @@ module.exports = plugin.defineWindow((ctx) => {
     return { key: output.key, url: output.url, directory }
   }
 
-  /** Shows `key` in the open studio without reloading it (the page switches canvas itself). */
-  function show(key) {
-    if (!state.embed || !key || key === state.key) return
+  /**
+   * Shows the canvas of `url` in the open studio. A panel address reaches one canvas only
+   * (`/p/<token>/`, host.canvasOf), so another canvas loads its own address, and so does the
+   * same canvas under a new token (a restarted server).
+   */
+  function show(url) {
+    const key = host.canvasOf(url)
+    if (!state.embed || !key) return
+    if (key === state.key && host.panelOf(url) === host.panelOf(state.url)) return
+    Embeds.Navigate(state.embed, url)
     state.key = key
-    Embeds.PostMessage(state.embed, { type: "canvas", key })
+    state.url = url
     state.activeUntil = Date.now() + host.ACTIVE_SECONDS * 1000
   }
 
   /**
-   * Opens the studio on `target` (a canvas's address), or on the canvas of `directory` (the
-   * folder on screen without it); `debug` adds `?debug=1`, `sessionId` opens the panel there.
+   * Opens the studio on `target` (a canvas's panel address), or on the canvas of `directory` (the
+   * folder on screen without it); `sessionId` opens the panel there.
    */
-  async function open(target, debug, options) {
+  async function open(target, options) {
     const { directory, sessionId } = options || {}
     state.opening = true
     try {
@@ -102,11 +114,10 @@ module.exports = plugin.defineWindow((ctx) => {
         state.directory = shown.directory
         target = shown.url
       }
-      if (debug) target = host.withDebug(target)
       const key = host.canvasOf(target)
       if (state.embed && host.isClosed(Embeds.State(state.embed))) state.embed = null
-      if (state.embed && !debug && key && !/[?&]debug=1/.test(state.url || "")) {
-        show(key)
+      if (state.embed && key) {
+        show(target)
       } else if (state.embed) {
         if (target !== state.url) Embeds.Navigate(state.embed, target)
         state.key = key
@@ -166,11 +177,15 @@ module.exports = plugin.defineWindow((ctx) => {
     return index || null
   }
 
-  /** Attaches the selected element's note, replacing the previous one (one selection at a time). */
-  function attachElement(note, directory) {
-    if (state.elementNote) Composer.DetachAttachment(state.elementNote.id)
+  /**
+   * Attaches a note of `kind` ("element" or "move"), replacing the previous one of that kind that
+   * was not sent: one selection, and the latest move, at a time.
+   */
+  function attachOne(kind, note, directory) {
+    const previous = state.notes[kind]
+    if (previous) Composer.DetachAttachment(previous.id)
     const id = Composer.AttachNote({ title: note.title, text: note.text, origin: "canvas4agents" })
-    state.elementNote = id ? { id, directory: directory || sessionDirectory() } : null
+    state.notes[kind] = id ? { id, directory: directory || sessionDirectory() } : null
   }
 
   /** The panel's size, which the page compares with its own to find its page zoom (host.panelMessage). */
@@ -209,7 +224,8 @@ module.exports = plugin.defineWindow((ctx) => {
     }
     const note = noteFor(message)
     if (!note) return
-    if (message.type === "element") return attachElement(note, state.directory)
+    if (message.type === "element" || message.type === "move")
+      return attachOne(message.type, note, state.directory)
     Composer.AttachNote({ title: note.title, text: note.text, origin: "canvas4agents" })
   }
 
@@ -255,13 +271,14 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!directory || directory === state.directory) return
     state.directory = directory
     try {
-      show((await canvasFor(directory)).key)
+      show((await canvasFor(directory)).url)
     } catch (error) {
       console.warn(`[canvas4agents] could not follow the session's folder: ${error}`)
     }
   }
   if (routes) {
     App.RouteChanged.Connect((route) => {
+      openPending()
       task.spawn(follow)
       const directory = host.routeDirectory(route)
       if (directory) task.spawn(() => refreshIndex(directory))
@@ -269,6 +286,7 @@ module.exports = plugin.defineWindow((ctx) => {
   } else {
     // Hosts before contract 1.22 (see host.hasRoutes).
     Sessions.RoutedChanged.Connect(() => {
+      openPending()
       task.spawn(follow)
     })
     task.spawn(async () => {
@@ -301,12 +319,19 @@ module.exports = plugin.defineWindow((ctx) => {
       task.spawn(() => open(data && data.url))
       return
     }
-    try {
-      Layout.OpenPanel("studio", { sessionId: data.sessionID, background: true })
-    } catch (error) {
-      console.warn(`[canvas4agents] could not open the studio for another session: ${error}`)
-    }
+    state.pending.delete(data.sessionID)
+    state.pending.set(data.sessionID, data.url)
+    while (state.pending.size > host.PENDING_LIMIT) state.pending.delete(state.pending.keys().next().value)
   })
+
+  /** Opens the Studio another session's agent asked for, once the person is on that session. */
+  function openPending() {
+    const { sessionId } = routed()
+    if (!sessionId || !state.pending.has(sessionId)) return
+    const url = state.pending.get(sessionId)
+    state.pending.delete(sessionId)
+    task.spawn(() => open(url, { sessionId }))
+  }
 
   // The agent wrote on a canvas, or a turn that used it started or ended.
   Server.OnEvent(host.CHANGED_EVENT).Connect((event) => {
@@ -324,8 +349,9 @@ module.exports = plugin.defineWindow((ctx) => {
   if (Composer.Submitted && typeof Composer.Submitted.Connect === "function") {
     Composer.Submitted.Connect((event) => {
       const directory = (event && event.directory) || sessionDirectory()
-      if (state.elementNote && (!directory || host.sameFolder(state.elementNote.directory, directory))) {
-        state.elementNote = null
+      for (const kind of Object.keys(state.notes)) {
+        const sent = state.notes[kind]
+        if (sent && (!directory || host.sameFolder(sent.directory, directory))) state.notes[kind] = null
       }
       if (!directory) return
       state.submittedAt.set(directory, Date.now())
@@ -363,7 +389,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const selection = mentions.selectionIn(index, state.selection)
     if (selection) {
       const note = noteFor(mentions.elementMessage(selection))
-      if (note) attachElement(note, directory)
+      if (note) attachOne("element", note, directory)
       return
     }
     const options = mentions.pickerOptions(index)
@@ -386,7 +412,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const session = sessionId ? Sessions.Get(sessionId) : null
     const directory = (session && session.directory) || ""
     if (sessionId) Tabs.Open({ sessionId })
-    await open(undefined, false, { directory, sessionId })
+    await open(undefined, { directory, sessionId })
   }
 
   function addMenuItem(spec) {
@@ -444,7 +470,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 label: `${text}. Open the Studio`,
                 help: "Open the Studio",
                 onPress: view.Handler(() => {
-                  task.spawn(() => open(undefined, false, { directory }))
+                  task.spawn(() => open(undefined, { directory }))
                 }),
               },
               [
@@ -467,15 +493,6 @@ module.exports = plugin.defineWindow((ctx) => {
     title: "canvas4agents: Open studio",
     run: () => {
       task.spawn(() => open())
-    },
-  })
-
-  // DEBUG (temporary, remove with studio/src/debug.ts): shows and logs the input the page sees.
-  ctx.AddCommand({
-    id: "open-debug",
-    title: "canvas4agents: Open studio (debug)",
-    run: () => {
-      task.spawn(() => open(state.url ? state.url.replace(/[?&]debug=1/, "") : undefined, true))
     },
   })
 

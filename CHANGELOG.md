@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
+Built on canvas4agents 0.3.0-alpha.20. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
+
+### Added
+
+- Artboards in rows: drag an artboard by its name to move it beside another or right under one; the move saves at once, Undo moves it back, and a note tells the agent the layout changed. The agent arranges them with the new `canvas_arrange` tool, places new artboards with `canvas_create` (`below`, `before`, `after`, `row`, `column`), and reads the layout with `canvas_describe` without an id.
+- The Studio fits a narrow panel: below about 600 px the top bar folds Preview, Settings, Export and the agent's status into a "⋯" menu, and below about 480 px it is one row; menus stay inside the panel and scroll, and the camera refits while the panel settles.
+- Each artboard's header ends with "⋯": **Export…** with its formats, and **Delete…** with a confirmation.
+
+### Changed
+
+- The Studio panel shows only the canvas of the session's folder: no project switcher, and the panel's address reaches that folder's canvas only (every route of another folder answers 403). Switching to a session of another folder loads that folder's canvas.
+- The page zoom of OpenCode Desktop (Cmd/Ctrl + = and -, a pinch) is undone by canvas4agents' page zoom shell instead of the plugin's own; the canvas still zooms by the same step.
+- **Chat** on an element or artboard still adds it to your message as a note; the Studio's own prompt field is for hosts that cannot do that.
+
+### Fixed
+
+- An agent working in another session of the same folder opened the Studio in the session you were looking at. Now its Studio opens only when you go to that session; a Studio you opened yourself keeps showing the shared canvas live, without taking focus.
+
+### Removed
+
+- The temporary input diagnostic: the **canvas4agents: Open studio (debug)** command, its overlay, the `/api/debug` route and `CANVAS4AGENTS_DEBUG_LOG`.
+
 ## [0.1.0] - 2026-12-20
 
 First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.6) and Node.js 24.16 or newer; the Studio panel uses OpenCode Desktop's experimental GUI plugin API (contract 1.22).
@@ -20,5 +44,6 @@ First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.6) and Nod
 - Canvas context in the chat: `@` mentions, the canvas pill above the composer, **Add canvas context** and **Open canvas**.
 - Built on canvas4agents 0.3.0-alpha.15.
 
-[Unreleased]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/joao-cabral/opencode-canvas4agents/releases/tag/v0.1.0

@@ -103,6 +103,7 @@ describe('registration with OpenCode', () => {
   it('adds the canvas_* tools with the core descriptions and the Studio notes', () => {
     assert.deepEqual([...tools.keys()].sort(), [
       'canvas_apply',
+      'canvas_arrange',
       'canvas_capture',
       'canvas_comments',
       'canvas_components',
@@ -127,6 +128,7 @@ describe('registration with OpenCode', () => {
       tools.get('canvas_export')?.description ?? '',
       /need the Studio panel open[^.]*; HTML does not/
     );
+    assert.match(tools.get('canvas_arrange')?.description ?? '', /drag an artboard by its name/);
     assert.doesNotMatch(register({ proposals: 1 }).get('canvas_create')?.description ?? '', /Proposal A/);
   });
 });
@@ -150,6 +152,23 @@ describe('canvas tools without the studio', () => {
     assert.deepEqual(opened.at(-1), { artboards: ['main:hero-calm', 'main:hero-loud'], sessionID: 'ses_a' });
     assert.equal(remembered, 1);
     assert.equal((await run('canvas_list')).editor, 'closed');
+  });
+
+  it('arrange artboards in rows at the layout version the list gives', async () => {
+    const main = (await run('canvas_list')).files.find((file: { file: string }) => file.file === 'main');
+    const text = await run('canvas_arrange', {
+      baseVersion: main.layoutVersion,
+      moves: [{ op: 'move', artboards: ['hero-loud'], below: 'hero-calm' }]
+    });
+    assert.match(text, /^Arranged\./);
+    assert.match(text, /row 2 [^\n]*\n {2}column 1: main:hero-loud/);
+    const stale = await run('canvas_arrange', {
+      baseVersion: main.layoutVersion,
+      moves: [{ op: 'move', artboards: ['hero-calm'], below: 'hero-loud' }]
+    });
+    // A layout the agent saw before the move: nothing moves.
+    assert.match(stale, /^conflict: /);
+    assert.match(stale, /row 1 [^\n]*\n {2}column 1: main:hero-calm/);
   });
 
   it('publish the calls on the project, busy for their session, and end drafts', async () => {

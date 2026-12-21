@@ -2,10 +2,9 @@
 // the plugin's own), the live hub (@canvas4agents/mcp), the projects (@canvas4agents/workspace),
 // the agent's activity and drafts (canvas4agents/agent), the window's message queue and the design
 // check.
-import { appendFile, mkdir } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type LiveHub, SKILL_DIR, startLiveHub } from '@canvas4agents/mcp';
@@ -22,9 +21,6 @@ export const SKILL_FILE = path.join(SKILL_DIR, 'SKILL.md');
 
 /** Studio messages kept for the window before the oldest are dropped. */
 export const INBOX_LIMIT = 50;
-
-/** Largest debug body the page may post, in bytes. */
-const DEBUG_LIMIT = 256 * 1024;
 
 /**
  * What lives once per process. Every Location loads the server part, and a reload loads its code
@@ -47,16 +43,12 @@ export interface Runtime {
   design?: DesignCheck;
   /** The latest design-check findings per artboard, which the Studio shows. */
   findings?: DesignFindings;
+  /** Panel tokens and the project key each one reaches (see {@link panelUrl}). */
+  panels?: Map<string, string>;
   starting?: Promise<void>;
 }
 
 const KEY = Symbol.for('opencode-canvas4agents');
-
-/** DEBUG (temporary): where the Studio's `?debug=1` mode logs the input events it sees. */
-export const DEBUG_LOG = path.join(tmpdir(), 'opencode', 'c4a-debug.log');
-
-/** The environment variable that lets `POST /api/debug` write `DEBUG_LOG`: `1` turns it on. */
-export const DEBUG_ENV = 'CANVAS4AGENTS_DEBUG_LOG';
 
 /** The process-wide runtime, created on first use with `designs` as the designs folder. */
 export function runtime(designs: string): Runtime {
@@ -114,11 +106,28 @@ export function draftsOf(state: Runtime): DraftTracker {
   return state.drafts;
 }
 
+export interface StudioOptions {
+  /**
+   * Whether requests outside a panel address reach every project (`pnpm studio` in a browser).
+   * Default `false`, as in OpenCode: only a panel address reaches the Studio's API, and only its
+   * own project.
+   */
+  readonly unscoped?: boolean;
+}
+
 /** Starts the Studio and the live hub once, or swaps the running Studio over to this code. */
-export async function startStudio(state: Runtime, log: (message: string) => void): Promise<void> {
-  const handle = handler(state, log);
+export async function startStudio(
+  state: Runtime,
+  log: (message: string) => void,
+  options: StudioOptions = {}
+): Promise<void> {
+  /** The projects each panel request may reach, set by the listener from its address. */
+  const scopes = new WeakMap<IncomingMessage, readonly string[]>();
+  const handle = handler(state, log, scopes);
   // The core's handler answers every request and never rejects.
-  const listener = (req: IncomingMessage, res: ServerResponse) => void handle(req, res);
+  const listener = (req: IncomingMessage, res: ServerResponse) => {
+    if (scope(state, req, res, scopes, options.unscoped === true)) void handle(req, res);
+  };
   if (state.http) {
     state.http.removeAllListeners('request');
     state.http.on('request', listener);
@@ -143,8 +152,61 @@ export async function startStudio(state: Runtime, log: (message: string) => void
   await state.starting;
 }
 
+/** Where panel addresses start: `/p/<token>/`. */
+export const PANEL_PREFIX = '/p/';
+
+const PANEL_PATH = /^\/p\/([A-Za-z0-9_-]{16,64})(\/[^?]*)?(\?.*)?$/;
+
+/**
+ * The panel token of a project, made on first use. A token is random and lives as long as the
+ * process (on the runtime, so a plugin reload keeps open panels working); the address that carries
+ * it is handed only to the window, through the `status` RPC and the `canvas` event.
+ */
+export function panelToken(state: Runtime, key: string): string {
+  state.panels ??= new Map();
+  for (const [token, project] of state.panels) if (project === key) return token;
+  const token = randomBytes(18).toString('base64url');
+  state.panels.set(token, key);
+  return token;
+}
+
+/**
+ * Reads a request's panel: `/p/<token>/<path>` is served as `/<path>` for the token's project only.
+ * Outside a panel only the page's files are served, unless `unscoped`. Answers and returns `false`
+ * for an unknown token or an API request outside a panel.
+ */
+function scope(
+  state: Runtime,
+  req: IncomingMessage,
+  res: ServerResponse,
+  scopes: WeakMap<IncomingMessage, readonly string[]>,
+  unscoped: boolean
+): boolean {
+  const url = req.url ?? '/';
+  const panel = PANEL_PATH.exec(url);
+  if (panel) {
+    const key = state.panels?.get(panel[1] ?? '');
+    if (!key) return refuse(req, res);
+    req.url = `${panel[2] ?? '/'}${panel[3] ?? ''}`;
+    scopes.set(req, [key]);
+    return true;
+  }
+  if (!unscoped && (url.startsWith('/api/') || url.startsWith(PANEL_PREFIX))) return refuse(req, res);
+  return true;
+}
+
+function refuse(req: IncomingMessage, res: ServerResponse): false {
+  req.resume();
+  json(res, 403, { error: 'panel' });
+  return false;
+}
+
 /** The request listener: the Studio's routes, with the plugin's own tried first (`routes`). */
-function handler(state: Runtime, log: (message: string) => void) {
+function handler(
+  state: Runtime,
+  log: (message: string) => void,
+  scopes: WeakMap<IncomingMessage, readonly string[]>
+) {
   return createStudioHandler({
     workspace: state.workspace,
     hubPort: () => state.hub?.port,
@@ -153,7 +215,9 @@ function handler(state: Runtime, log: (message: string) => void) {
     drafts: draftsOf(state),
     designFindings: findingsOf(state),
     onMessage: (message) => enqueue(state, JSON.stringify(message)),
-    routes: (req, res, url) => routes(state, req, res, url),
+    routes: (req, res, url) => routes(state, req, res, url, scopes.get(req)),
+    // A panel reaches its own project only; a request outside panels (`unscoped`) every one.
+    allowedProjects: (req) => scopes.get(req),
     // Open and Reveal of the Export menu's recent exports: `open`, `explorer` or `xdg-open` here.
     openExports: true,
     appRoot: STUDIO_ROOT,
@@ -163,43 +227,24 @@ function handler(state: Runtime, log: (message: string) => void) {
 }
 
 /**
- * The plugin's routes: `GET /api/skills/<project key>` (the design skills installed for the
- * project, which the host adapter adds to the Design menu's messages) and `POST /api/debug`
- * (temporary; written to disk only with `DEBUG_ENV`). The core's handler has already refused
- * other host names, and changes without the Studio's own `Origin`.
+ * The plugin's route: `GET /api/skills/<project key>`, the design skills installed for the
+ * project, which the host adapter adds to the Design menu's messages. The core's handler has
+ * already refused other host names; `allowed` is the panel's project.
  */
-async function routes(state: Runtime, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+async function routes(
+  state: Runtime,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  allowed: readonly string[] | undefined
+): Promise<boolean> {
   const skills = /^\/api\/skills\/([0-9a-f]{12})$/.exec(url.pathname);
   if (skills && req.method === 'GET') {
-    const project = state.workspace.byKey(skills[1] ?? '');
-    if (project) json(res, 200, designOf(state).tools(project.directory));
+    const key = skills[1] ?? '';
+    const project = state.workspace.byKey(key);
+    if (allowed && !allowed.includes(key)) json(res, 403, { error: 'project not allowed' });
+    else if (project) json(res, 200, designOf(state).tools(project.directory));
     else json(res, 404, { error: 'project' });
-    return true;
-  }
-  // DEBUG (temporary, remove with studio/src/debug.ts): what input reaches the page in the host.
-  // The core lets only the Studio page post (its own `Origin`), and the log is written only when
-  // the server was started with CANVAS4AGENTS_DEBUG_LOG=1; otherwise the entries are dropped and
-  // the overlay alone shows them.
-  if (url.pathname === '/api/debug' && req.method === 'POST') {
-    if (process.env[DEBUG_ENV] !== '1') {
-      for await (const _ of req) {
-      }
-      res.writeHead(204).end();
-      return true;
-    }
-    const body = await readBody(req, DEBUG_LIMIT);
-    let entries: unknown[] = [body];
-    try {
-      const parsed: unknown = JSON.parse(body);
-      if (Array.isArray(parsed)) entries = parsed;
-    } catch {}
-    const at = new Date().toISOString();
-    const lines = entries.map(
-      (entry) => `${at} ${typeof entry === 'string' ? entry : JSON.stringify(entry)}`
-    );
-    await mkdir(path.dirname(DEBUG_LOG), { recursive: true });
-    await appendFile(DEBUG_LOG, `${lines.map((line) => line.replace(/\n/g, ' ')).join('\n')}\n`);
-    res.writeHead(204).end();
     return true;
   }
   return false;
@@ -228,12 +273,15 @@ export async function canvasFor(
   return best?.project ?? fallback;
 }
 
-/** The Studio's address, on one project (and one of its files) when given. */
+/**
+ * The Studio's address for a panel on one project (and one of its files): `/p/<token>/`, which
+ * reaches that project only. Without a project, the server's own address.
+ */
 export function studioUrl(state: Runtime, project?: string, file?: string): string {
   if (!state.url) return '';
   if (!project) return state.url;
   const query = new URLSearchParams({ canvas: project, ...(file ? { file } : {}) });
-  return `${state.url}?${query}`;
+  return `${state.url}p/${panelToken(state, project)}/?${query}`;
 }
 
 /**
@@ -248,20 +296,7 @@ export function enqueue(state: Runtime, json: string): void {
 
 const ACTIVITY = '{"type":"activity"}';
 
-/** Whether a request comes from the Studio page: its own `Origin`, and same-origin when the browser says. */
-
 function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
-}
-
-async function readBody(req: IncomingMessage, limit: number): Promise<string> {
-  let size = 0;
-  const chunks: Buffer[] = [];
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > limit) throw new Error('body too large');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString('utf8');
 }

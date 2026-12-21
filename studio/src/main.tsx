@@ -1,7 +1,8 @@
 import './style.css';
-import { isShell, startShell } from './page-zoom.js';
+import { isPageZoomFrame } from '@canvas4agents/studio';
+import { startShell } from './shell.js';
 
-// The top document is a shell that keeps the Studio at 100% whatever the page zoom (page-zoom.ts);
-// the Studio loads in its iframe.
-if (isShell()) startShell();
-else void import('./inner.js');
+// The top document is the core's page zoom shell, which keeps the Studio at 100% whatever the page
+// zoom (shell.ts); the Studio loads in its frame.
+if (isPageZoomFrame()) void import('./inner.js');
+else startShell(() => void import('./inner.js'));

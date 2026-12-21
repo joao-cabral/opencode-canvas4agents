@@ -20,8 +20,9 @@ OpenCode V2 plugin: an editable design canvas where the user and the agent work 
 - A canvas is files under the configured designs folder of the session's folder (`files.json`, `files/<slug>/`, `.trash/`), read and written by `@canvas4agents/workspace`, which also moves the older layouts. Plugin storage holds only the list of folders with a canvas.
 - While the Studio shows a canvas it is the source of truth: tools write through the live hub at `baseVersion`, and the file only after the Studio applied the write. Otherwise the files are, with the same version check. One live hub serves every project: the tools see it through `hub.forProject(key)` (`ToolProject.key`), so another folder's file of the same slug is never taken for this one's.
 - The studio's changing routes (`POST`, `PUT`, `DELETE`) refuse other origins, and every route refuses other `host` names.
+- A Studio panel reaches one project: its address (`/p/<token>/`, a random token per project kept on the runtime) is the only way into the API in OpenCode, and the core's `allowedProjects` refuses every other project's key.
 - Invalid options fall back to defaults with a warning; the plugin never throws on them.
-- The window half (`gui/`) is CommonJS without a build and imports no Node.js built-ins. The Studio (`studio/`, `@canvas4agents/studio` with the plugin's host adapter and page zoom shell) is built with Vite; only `studio/dist` is published.
+- The window half (`gui/`) is CommonJS without a build and imports no Node.js built-ins. The Studio (`studio/`, `@canvas4agents/studio` with the plugin's host adapter, around the core's page zoom shell) is built with Vite; only `studio/dist` is published.
 
 ## Verification
 

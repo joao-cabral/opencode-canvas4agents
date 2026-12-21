@@ -29,6 +29,8 @@ const CHECK =
 export const NOTES: Partial<Record<CanvasToolName, string>> = {
   canvas_create: `The Studio panel opens on the canvas. ${CHECK}`,
   canvas_apply: CHECK,
+  canvas_arrange:
+    'The Studio panel shows the new layout. The user can also drag an artboard by its name there; their move arrives as a note in their next message.',
   canvas_export:
     "PNG, SVG and PDF need the Studio panel open, as canvas_capture does; HTML does not. Files the user exports from the Studio's Export menu go to .canvas4agents/exports/ too.",
   canvas_design_context:

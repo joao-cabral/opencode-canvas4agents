@@ -8,7 +8,7 @@ Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents): the canv
 
 ## Install
 
-The current version is 0.1.0 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.1 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -35,9 +35,9 @@ What changed in each version is in the [changelog](https://github.com/joao-cabra
 ## Use
 
 1. Ask the agent for a page or a component, such as "design a pricing page", or for variations: "give me three takes on a pricing card". For a new screen or a big visual change the agent makes two proposals, "Proposal A" and "Proposal B" (see [Proposals](#proposals)).
-2. The Studio panel opens on the project's canvas, in the session whose agent made the artboards: an agent working in another session opens the Studio there in the background, without changing what you are looking at. Every session of a project shares its canvas. Variations sit next to each other as one group.
-3. Edit any artboard by hand: click to select, double-click to edit text, drag the handles around the selection to resize, use the properties and layers panel, comment on elements, preview, export. A color's swatch opens a picker with the page's own colors, a palette and a hex field (a hex without "#" works too). Pan with the wheel or Space; zoom with a pinch, Ctrl/Cmd + wheel, Cmd/Ctrl + = and -, Cmd/Ctrl + 0 (100%), Shift + 1 (fit), or the zoom menu at the top right. Undo and redo (Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z) are at the top right, next to the agent's status; they act on the selected artboard. Hover any button for a tooltip with its shortcut.
-4. Delete the artboards you do not want (**Delete** in the artboard's header, twice to confirm).
+2. The Studio panel opens on the project's canvas, in the session whose agent made the artboards. An agent working in another session never opens or focuses the Studio where you are: its Studio opens when you go to that session. Every session of a project shares its canvas. Variations sit next to each other as one group.
+3. Edit any artboard by hand: click to select, double-click to edit text, drag the handles around the selection to resize, use the properties and layers panel, comment on elements, preview, export. A color's swatch opens a picker with the page's own colors, a palette and a hex field (a hex without "#" works too). Pan with the wheel or Space; zoom with a pinch, Ctrl/Cmd + wheel, Cmd/Ctrl + = and -, Cmd/Ctrl + 0 (100%), Shift + 1 (fit), or the zoom menu at the top right. Undo and redo (Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z) are at the top right, next to the agent's status; they act on the selected artboard. Hover any button for a tooltip with its shortcut. In a narrow panel the top bar folds Preview, Settings, Export and the agent's status into a "⋯" menu (Shift + Cmd/Ctrl + E), and below about 480 px also undo, redo and the zoom.
+4. Delete the artboards you do not want: **⋯** at the end of the artboard's header, then **Delete…** and confirm.
 5. Tell the agent what to change. To point at something, select it and press **Chat** in the element's bar: the element is added to your message as a note. An artboard's **Chat** button (in its header, or in the page view's header) adds the whole artboard. Nothing is sent until you press one. One element at a time: a new one replaces the note. A comment's **Send to Agent** adds the comment to your message.
 
 From the chat itself:
@@ -52,6 +52,10 @@ When you send a message in a folder the Studio shows, the Studio shows the agent
 While the agent works on the canvas, a soft glow runs along its edges and a pill above the toolbar says what it is doing, with a **Stop** button that stops the agent's turn. The agent's cursor glides to the element each tool call works on, clicks when an edit lands, and places the artboards it creates. When the element is off-screen and you have not moved the canvas for a moment, the canvas follows it. With reduced motion, the cursor jumps instead of gliding and nothing breathes.
 
 When the agent starts writing a new page, the panel opens and a placeholder appears right away where the artboard will land, after the last one (in place of the empty canvas's hint), with the agent's cursor on it: "Creating a new artboard", then "Creating Pricing" once the name is known. Variations get one placeholder each. The placeholder turns into the real artboard in the same spot, or goes away with a short note if the agent stopped or the call failed. While the input streams, a placeholder also shows a read-only preview of the HTML written so far when OpenCode sends the input as it is written; OpenCode (up to 2.6.6) sends it only once it is complete, so there you see the placeholder until then. In page view only the pill says what is being created.
+
+### Arranging artboards
+
+A canvas file lays out its artboards in rows, top to bottom, with columns that line up across rows. Drag an artboard by its name to move it: a bar shows where it lands, beside another artboard in its row or right under one in its column. The move saves at once, **Undo** in the status line (or Cmd/Ctrl + Z) moves it back, and a note goes to your message so the agent knows the layout changed. You can also ask the agent: "put the mobile version below the desktop one".
 
 ### Canvas files
 
@@ -90,13 +94,13 @@ Components take the artboard's font and text color, and its `--primary` or `--ac
 
 The agent reads the current version of an artboard before every change and changes only what you asked, so your hand edits stay. If you edited the artboard in between, its change is refused and it reads the artboard again.
 
-The command **canvas4agents: Open studio** opens the panel at any time. The panel opens the canvas by itself, even before there are artboards, and shows the canvas of the project of the session on screen: switching to a session or a draft of another folder switches the canvas (Home and Settings keep the canvas shown). An empty canvas has **New artboard** at the top left to start by hand. The zoom keys are also commands (**canvas4agents: Zoom in**, and so on) you can bind again in Settings > Shortcuts.
+The command **canvas4agents: Open studio** opens the panel at any time. The panel opens the canvas by itself, even before there are artboards, and shows the canvas of the project of the session on screen, and only that one: there is no project switcher, and the Studio cannot reach another folder's canvas. Switching to a session or a draft of another folder loads that folder's canvas (Home and Settings keep the canvas shown). An empty canvas has **New artboard** at the top left to start by hand. The zoom keys are also commands (**canvas4agents: Zoom in**, and so on) you can bind again in Settings > Shortcuts.
 
-OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - before the Studio sees the keys. The Studio undoes that zoom, so its toolbars keep their size, and zooms the canvas by the same step instead. That page zoom stops at 500% and 25%, so after about eight steps in one direction the keys stop zooming the canvas until you go the other way; the zoom menu always works.
+OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - (and a pinch, depending on its settings) before the Studio sees the keys. The Studio undoes that zoom, so its toolbars keep their size, and zooms the canvas by the same step instead. That page zoom stops at 500% and 25%, so after about eight steps in one direction the keys stop zooming the canvas until you go the other way; the zoom menu always works.
 
 ### Export
 
-**Export** at the top right (Shift + Cmd/Ctrl + E), in each artboard's header and in the selection's bar saves an artboard, the selected element (optionally on a transparent background) or every artboard of the file as PNG (1x or 2x), SVG, PDF or HTML. Several artboards come as one ZIP, or as one PDF with a page per artboard. PNG, SVG and PDF are drawn from the page as the Studio shows it: images and fonts from other sites that do not allow it are left out (the status line says how many), and PDF text is not selectable.
+**Export** at the top right (Shift + Cmd/Ctrl + E; in a narrow panel, in the "⋯" menu), **Export…** in the "⋯" menu of each artboard's header and Export in the "⋯" menu of the selection's bar save an artboard, the selected element (optionally on a transparent background) or every artboard of the file as PNG (1x or 2x), SVG, PDF or HTML. Several artboards come as one ZIP, or as one PDF with a page per artboard. PNG, SVG and PDF are drawn from the page as the Studio shows it: images and fonts from other sites that do not allow it are left out (the status line says how many), and PDF text is not selectable.
 
 The Studio panel cannot download files, so they are saved in the project, in `.canvas4agents/exports/` (at most 100 MB each), and the status line says where ("Exported home.png in .canvas4agents/exports"). A file of the same name is never replaced: the new one gets `-2`, `-3` and so on. In a plain browser (`pnpm studio`) the files download as usual.
 
@@ -109,7 +113,7 @@ The Export menu lists the project's 10 latest exports, yours and the agent's, ne
 Each project keeps its canvas files in `.opencode/designs/`:
 
 - `files.json`: the canvas files (names and order) and the one the Studio showed last.
-- `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order and widths) and `comments.json` (the comments).
+- `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order, widths, rows and columns) and `comments.json` (the comments).
 - `.trash/`: the proposals **Keep this** removed, for **Undo** (the last 20).
 
 You can edit the files with any editor; the Studio picks up the change. A canvas made by an earlier version (artboards directly in `.opencode/designs/`, and boards of the `<board>/<variation>.html` layout) moves into the file "Main" the first time it is opened, with its groups, widths and comments; boards of the old layout show up as groups.
@@ -118,11 +122,12 @@ You can edit the files with any editor; the Studio picks up the change. A canvas
 
 | Tool                    | What it does                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------ |
-| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations                                |
+| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations, at a place in the layout      |
 | `canvas_list`           | Lists the canvas files and their artboards                                           |
 | `canvas_read`           | Returns an artboard's current HTML and version                                       |
-| `canvas_describe`       | Returns a short outline with element ids                                             |
+| `canvas_describe`       | Returns a short outline with element ids, or without an id the file's layout         |
 | `canvas_apply`          | Changes part of an artboard, at the version the agent read                           |
+| `canvas_arrange`        | Moves artboards in the file's rows and columns, at the layout version it read        |
 | `canvas_capture`        | Returns an image of an artboard as the Studio renders it                             |
 | `canvas_export`         | Saves artboards as PNG, SVG, PDF or HTML files in `.canvas4agents/exports/`          |
 | `canvas_comments`       | Lists the comments on the artboards                                                  |
@@ -155,7 +160,7 @@ An invalid option falls back to its default with a warning in the log.
 
 ## Troubleshooting
 
-If zoom or input in the Studio panel misbehaves, the command **canvas4agents: Open studio (debug)** opens the Studio with an overlay that shows the input events the page receives and its zoom values. Nothing is written to disk unless OpenCode was started with `CANVAS4AGENTS_DEBUG_LOG=1` in its environment; then the entries are also appended to `c4a-debug.log` in `opencode/` under the system's temporary folder. They hold input events, including every key pressed in the Studio, and window sizes, so turn it on only while you reproduce a problem, and read the file before you share it.
+If the Studio panel shows "The Studio server did not answer" after OpenCode restarted, run **canvas4agents: Open studio** again: each start gives the panel a new address.
 
 Report problems at [GitHub issues](https://github.com/joao-cabral/opencode-canvas4agents/issues). To work on the plugin, see [CONTRIBUTING.md](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CONTRIBUTING.md).
 

@@ -3,13 +3,15 @@ import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { canvasOf, panelMessage, hasRoutes, routeDirectory, sameFolder } = require('../../gui/host.js') as {
-  canvasOf: (url: string) => string | null;
-  panelMessage: (panel: { width: number; height: number } | null) => object | null;
-  hasRoutes: (app: unknown) => boolean;
-  routeDirectory: (route: unknown) => string;
-  sameFolder: (a: unknown, b: unknown) => boolean;
-};
+const { canvasOf, panelOf, panelMessage, hasRoutes, routeDirectory, sameFolder } =
+  require('../../gui/host.js') as {
+    canvasOf: (url: string) => string | null;
+    panelOf: (url: unknown) => string;
+    panelMessage: (panel: { width: number; height: number } | null) => object | null;
+    hasRoutes: (app: unknown) => boolean;
+    routeDirectory: (route: unknown) => string;
+    sameFolder: (a: unknown, b: unknown) => boolean;
+  };
 
 describe('routes', () => {
   it('uses App.Route only where the host has it and its signal', () => {
@@ -44,7 +46,20 @@ describe('panelMessage', () => {
 describe('canvasOf', () => {
   it('reads the canvas key of a studio address', () => {
     assert.equal(canvasOf('http://127.0.0.1:5000/?canvas=0123456789ab'), '0123456789ab');
-    assert.equal(canvasOf('http://127.0.0.1:5000/?canvas=0123456789ab&debug=1'), '0123456789ab');
+    assert.equal(
+      canvasOf('http://127.0.0.1:5000/p/AbCdEfGhIjKlMnOpQrStUvWx/?canvas=0123456789ab&file=main'),
+      '0123456789ab'
+    );
+  });
+
+  it("tells a panel's address apart from its query", () => {
+    const panel = 'http://127.0.0.1:5000/p/AbCdEfGhIjKlMnOpQrStUvWx/';
+    assert.equal(panelOf(`${panel}?canvas=0123456789ab&file=main`), panel);
+    assert.notEqual(
+      panelOf(`${panel}?canvas=0123456789ab`),
+      panelOf('http://127.0.0.1:5000/p/other/?canvas=0123456789ab')
+    );
+    assert.equal(panelOf(null), '');
   });
 
   it('is null without a canvas', () => {
@@ -64,18 +79,18 @@ describe('canvasEventAction', () => {
     assert.equal(canvasEventAction({ url: 'u', sessionID: 'ses_b', directory: '/work/b' }, onScreen), 'open');
   });
 
-  it("never opens it on the screen, nor switches it, for another session's agent", () => {
+  it("leaves another session's agent's request for later, even in the same folder", () => {
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/a' }, onScreen),
-      'background'
+      'later'
     );
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/b' }, onScreen),
-      'background'
+      'later'
     );
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a' }, { sessionId: '', directory: '/work/a' }),
-      'background'
+      'later'
     );
   });
 

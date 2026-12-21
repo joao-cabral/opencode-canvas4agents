@@ -62,8 +62,8 @@ exports.ACTIVE_SECONDS = 1
  * before the page and before any window keybind: a command bound to the same keys, `editable` or
  * not, never runs, and the types offer no zoom control for embeds (`BrowserTab.SetZoom` and
  * `Zoom()` exist only for the app's browser tabs, `Embeds` has neither). So the window cannot
- * stop it, read it or reset it; the page undoes it instead (studio/src/page-zoom.ts) and turns
- * each step into a canvas zoom.
+ * stop it, read it or reset it; the page undoes it instead (the core's page zoom shell,
+ * studio/src/shell.ts) and turns each step into a canvas zoom.
  *
  * These commands still bind the same keys, for when the side region has the keyboard outside the
  * embed (`Layout.RegionFocused`); elsewhere they decline the key. They post the message to the
@@ -103,9 +103,6 @@ exports.panelMessage = (panel) =>
   panel && panel.width > 0 && panel.height > 0
     ? { type: "panel", width: panel.width, height: panel.height }
     : null
-
-/** DEBUG (temporary): the studio address with the input diagnostic on (studio/src/debug.ts). */
-exports.withDebug = (url) => `${url}${url.includes("?") ? "&" : "?"}debug=1`
 
 /**
  * The folder on screen comes from `App.Route()` and `App.RouteChanged` (contract 1.22): a route
@@ -159,11 +156,18 @@ exports.CHANGED_EVENT = "rpc.canvas4agents.changed"
  */
 exports.MENTION_ICON = "dot-grid"
 
-/** The canvas key in a studio address (`?canvas=<key>`), or null. */
+/**
+ * The canvas key in a studio address (`?canvas=<key>`), or null. The server part hands out panel
+ * addresses (`/p/<token>/?canvas=<key>`) that reach that canvas only, so the window loads another
+ * address to show another canvas.
+ */
 exports.canvasOf = (url) => {
   const match = /[?&]canvas=([0-9a-f]{12})(?:&|$)/.exec(url || "")
   return match ? match[1] : null
 }
+
+/** A studio address without its query: the panel it loads (`http://127.0.0.1:<port>/p/<token>/`). */
+exports.panelOf = (url) => String(url || "").split(/[?#]/)[0]
 
 /** The session of a route, or "" (a draft, Home, Settings, or no route). */
 exports.routeSession = (route) => (route && typeof route.sessionId === "string" ? route.sessionId : "")
@@ -174,19 +178,22 @@ exports.routeSession = (route) => (route && typeof route.sessionId === "string" 
  *
  * - "open": the event's session is on screen, or the event names no session (a server part
  *   before session scoping): open the Studio on the event's canvas, as before.
- * - "background": another session's agent asked. The panel never opens by itself on the session
- *   on screen, and the window's single Studio embed never switches to a canvas the routed
- *   session's folder does not own. The Studio tab opens in the background on the event's session
- *   (`Layout.OpenPanel` `{ sessionId, background }`, contract 1.22); going there, the Studio
- *   follows that session's folder. When both sessions share the folder, the embed on screen
- *   already shows that canvas, which belongs to the project, and its live updates keep flowing.
+ * - "later": another session's agent asked. Nothing opens, gets focus or switches now: the
+ *   window keeps the event's address for that session and opens the Studio when the person goes
+ *   there (PENDING_LIMIT sessions, newest kept). A Studio the person opened on screen keeps
+ *   showing its canvas; when both sessions share the folder, that is the same canvas, which
+ *   belongs to the project, and the agent's edits show live.
  *
- * Assumed from the types, not yet observed: `background` opens the tab without selecting it or
- * routing to that session.
+ * Observed in OpenCode Desktop 2.6.6: `Layout.OpenPanel` with `{ sessionId, background: true }`
+ * for a session of the same folder showed the Studio in the session on screen, so the window no
+ * longer opens panels for other sessions.
  */
 exports.canvasEventAction = (data, routed) => {
   const sessionID = data && typeof data.sessionID === "string" ? data.sessionID : ""
   if (!sessionID) return "open"
   if (routed && routed.sessionId === sessionID) return "open"
-  return "background"
+  return "later"
 }
+
+/** How many sessions' Studio openings the window keeps for when the person goes there. */
+exports.PENDING_LIMIT = 20
