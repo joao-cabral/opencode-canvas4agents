@@ -22,6 +22,10 @@ Built on canvas4agents 0.3.0-alpha.20. OpenCode Desktop asks you to approve the 
 - The page zoom of OpenCode Desktop (Cmd/Ctrl + = and -, a pinch) is undone by canvas4agents' page zoom shell instead of the plugin's own; the canvas still zooms by the same step.
 - **Chat** on an element or artboard still adds it to your message as a note; the Studio's own prompt field is for hosts that cannot do that.
 
+### Fixed
+
+- An agent working in another session of the same folder opened the Studio in the session you were looking at. Now its Studio opens only when you go to that session; a Studio you opened yourself keeps showing the shared canvas live, without taking focus.
+
 ### Removed
 
 - The temporary input diagnostic: the **canvas4agents: Open studio (debug)** command, its overlay, the `/api/debug` route and `CANVAS4AGENTS_DEBUG_LOG`.

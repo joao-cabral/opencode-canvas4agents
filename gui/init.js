@@ -55,6 +55,8 @@ module.exports = plugin.defineWindow((ctx) => {
     selection: null,
     /** When a prompt went out, per folder: "agent working" until the server says (mentions.busyOf). */
     submittedAt: new Map(),
+    /** Studio addresses another session's agent asked for, by session, opened when it is routed. */
+    pending: new Map(),
   }
 
   function fail(message) {
@@ -276,6 +278,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
   if (routes) {
     App.RouteChanged.Connect((route) => {
+      openPending()
       task.spawn(follow)
       const directory = host.routeDirectory(route)
       if (directory) task.spawn(() => refreshIndex(directory))
@@ -283,6 +286,7 @@ module.exports = plugin.defineWindow((ctx) => {
   } else {
     // Hosts before contract 1.22 (see host.hasRoutes).
     Sessions.RoutedChanged.Connect(() => {
+      openPending()
       task.spawn(follow)
     })
     task.spawn(async () => {
@@ -315,12 +319,19 @@ module.exports = plugin.defineWindow((ctx) => {
       task.spawn(() => open(data && data.url))
       return
     }
-    try {
-      Layout.OpenPanel("studio", { sessionId: data.sessionID, background: true })
-    } catch (error) {
-      console.warn(`[canvas4agents] could not open the studio for another session: ${error}`)
-    }
+    state.pending.delete(data.sessionID)
+    state.pending.set(data.sessionID, data.url)
+    while (state.pending.size > host.PENDING_LIMIT) state.pending.delete(state.pending.keys().next().value)
   })
+
+  /** Opens the Studio another session's agent asked for, once the person is on that session. */
+  function openPending() {
+    const { sessionId } = routed()
+    if (!sessionId || !state.pending.has(sessionId)) return
+    const url = state.pending.get(sessionId)
+    state.pending.delete(sessionId)
+    task.spawn(() => open(url, { sessionId }))
+  }
 
   // The agent wrote on a canvas, or a turn that used it started or ended.
   Server.OnEvent(host.CHANGED_EVENT).Connect((event) => {

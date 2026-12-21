@@ -79,18 +79,18 @@ describe('canvasEventAction', () => {
     assert.equal(canvasEventAction({ url: 'u', sessionID: 'ses_b', directory: '/work/b' }, onScreen), 'open');
   });
 
-  it("never opens it on the screen, nor switches it, for another session's agent", () => {
+  it("leaves another session's agent's request for later, even in the same folder", () => {
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/a' }, onScreen),
-      'background'
+      'later'
     );
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a', directory: '/work/b' }, onScreen),
-      'background'
+      'later'
     );
     assert.equal(
       canvasEventAction({ url: 'u', sessionID: 'ses_a' }, { sessionId: '', directory: '/work/a' }),
-      'background'
+      'later'
     );
   });
 
