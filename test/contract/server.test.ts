@@ -3,6 +3,7 @@ import { mkdir, readdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Host as HostEntrypoints } from '@opencode/plugin/host';
+import { LIVE_CLOSE_PROJECT, LIVE_PROTOCOL } from 'canvas4agents/agent';
 import { TESTED_UP_TO } from '../../src/host/compat.js';
 import { locationQuery, PLUGIN_ID, rpcPath, SKILL_ID } from '../../src/host/server.js';
 import { cliAdvice, eventually, type Host, PACKAGE_ROOT, startHost } from './harness.js';
@@ -92,6 +93,10 @@ describe('OpenCode host contract', () => {
     // panel's address.
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/p\/[A-Za-z0-9_-]{24}\/\?canvas=[0-9a-f]{12}$/);
     assert.ok(hubPort > 0);
+    // The page connects to the live hub under the same token, on the port its state reports
+    // (studio/src/panel.ts).
+    const panelState = (await (await fetch(new URL('api/state', url))).json()) as { hubPort?: number };
+    assert.equal(panelState.hubPort, hubPort);
     const page = await fetch(url);
     assert.equal(page.status, 200);
     // The window names the folder of the session on screen; the input schema takes it.
@@ -120,6 +125,20 @@ describe('OpenCode host contract', () => {
     assert.equal((await fetch(new URL(`api/canvases/${theirs.key}/files`, own.url))).status, 403);
     // Outside a panel the API answers nothing.
     assert.equal((await fetch(new URL('/api/state', own.url))).status, 403);
+    // The live hub binds a panel's connection to its project: another folder's key closes it.
+    const live = (url: string, project: string) =>
+      new Promise<number>((resolve) => {
+        const panel = new URL(url);
+        const socket = new WebSocket(`ws://127.0.0.1:${own.hubPort}${panel.pathname}live`, {
+          headers: { origin: panel.origin }
+        } as never);
+        socket.addEventListener('open', () =>
+          socket.send(JSON.stringify({ type: 'hello', protocol: LIVE_PROTOCOL, documents: [], project }))
+        );
+        socket.addEventListener('close', (event) => resolve(event.code));
+      });
+    assert.equal(await live(own.url, theirs.key), LIVE_CLOSE_PROJECT);
+    assert.equal(await live(theirs.url, own.key), LIVE_CLOSE_PROJECT);
   });
 
   it("answers the index of the session folder's canvas for mentions and the pill", async () => {

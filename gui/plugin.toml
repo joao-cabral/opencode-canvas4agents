@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "canvas4agents"
 name = "canvas4agents"
-version = "0.1.1"
+version = "0.1.2"
 contract = "1.22"
 description = "An editable design canvas you and the agent work on together"
 capabilities = ["embeds", "server-rpc"]

@@ -4,7 +4,7 @@
 // The tools' own behaviour is tested in the core.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -257,6 +257,18 @@ describe('canvas_export', () => {
       '<h1 id="t">Calm</h1>'
     );
     await assert.rejects(run('canvas_export', { format: 'png', id: 'main:hero-calm' }), /Studio panel/);
+  });
+
+  it('writes where the user asked, as an absolute path, never over a file', async () => {
+    const elsewhere = await mkdtemp(path.join(tmpdir(), 'c4a export to-'));
+    try {
+      const first = await run('canvas_export', { format: 'html', id: 'main:hero-calm', path: elsewhere });
+      assert.match(first, /hero-calm\.html/);
+      await run('canvas_export', { format: 'html', id: 'main:hero-calm', path: elsewhere });
+      assert.deepEqual((await readdir(elsewhere)).sort(), ['hero-calm-2.html', 'hero-calm.html']);
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
   });
 });
 

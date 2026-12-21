@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-20
+
+Built on canvas4agents 0.3.0-alpha.22. OpenCode Desktop asks you to approve the plugin again, since its window part changed (its version).
+
+### Added
+
+- **Save as…** in the Export menu, the new default: your system's save dialog opens and the file goes where you pick, with **Show in Finder** (Explorer) and **Open** in the status line. Closing the dialog saves nothing and says "Canceled". **In the project** keeps saving in `.canvas4agents/exports/`, and the Export menu remembers your choice. Files saved with Save as… are listed with the recent exports, with Open and Reveal.
+- `canvas_export` also writes where you ask ("save it on my Desktop"): an absolute or `~` path to a folder that exists or to one file, never replacing a file unless asked. The default is still `.canvas4agents/exports/`.
+
+### Changed
+
+- The live connection between the Studio and the agent belongs to the panel's project too: it carries the panel's address, takes only the Studio's own page, and the agent's activity and writes reach only the panels of their project. A connection that asks for another project is closed.
+
 ## [0.1.1] - 2026-12-20
 
 Built on canvas4agents 0.3.0-alpha.20. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
@@ -44,6 +57,7 @@ First public release. Requires OpenCode 2.6.4 or newer (tested on 2.6.6) and Nod
 - Canvas context in the chat: `@` mentions, the canvas pill above the composer, **Add canvas context** and **Open canvas**.
 - Built on canvas4agents 0.3.0-alpha.15.
 
-[Unreleased]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/joao-cabral/opencode-canvas4agents/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/joao-cabral/opencode-canvas4agents/releases/tag/v0.1.0

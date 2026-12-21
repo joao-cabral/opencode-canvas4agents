@@ -12,16 +12,11 @@
 // itself (mod+= and mod+- zoom the whole page), so its commands with the same keys send them as
 // `zoom` and `view` messages (gui/host.js STUDIO_KEYS).
 //
-// Exports: the panel's web view cannot download, so with the bridge the Export menu's files go to
-// the core's route (`POST /api/exports/<project key>?name=`), which saves them in the project's
-// export folder; the Studio's status line and Export menu say where. A plain browser (`pnpm
-// studio`) downloads them.
-import type {
-  StudioDownloadResult,
-  StudioHostAdapter,
-  StudioInMessage,
-  StudioOutMessage
-} from '@canvas4agents/studio';
+// Exports: the panel's web view cannot download. With the bridge the adapter has no `download`, so
+// the Studio's own Save as… asks the server (`POST /api/exports/<project key>/save-as`, under the
+// panel's prefix), which shows the system's save dialog; In the project saves in the export
+// folder. A plain browser (`pnpm studio`) downloads them.
+import type { StudioHostAdapter, StudioInMessage, StudioOutMessage } from '@canvas4agents/studio';
 import { designNote } from './design-message.js';
 import { chord, handledKeys, zoomClaims } from './keys.js';
 import { panelBase } from './panel.js';
@@ -144,41 +139,13 @@ export function inMessage(raw: unknown): StudioInMessage | undefined {
   return undefined;
 }
 
-/** The project the Studio shows, from its view changes, else the page's address. */
-let shownProject: string | undefined;
-
-function projectShown(): string | undefined {
-  if (shownProject) return shownProject;
-  const params = new URLSearchParams(location.search);
-  return params.get('canvas') ?? params.get('project') ?? undefined;
-}
-
 /**
- * Saves an exported file through the server in the shown project's export folder
- * (`StudioHostAdapter.download`) and answers its name and path, which the Studio shows and lists.
- * `false` without the bridge: the browser downloads it. A failure throws, so the Studio says it
- * could not export.
+ * The host's `download` for the Export menu's Save as…: none in OpenCode (the bridge), so the
+ * Studio asks the server's save dialog; a plain browser downloads the file (`false`). Read at each
+ * export, since Desktop injects the bridge late.
  */
-export async function download(name: string, blob: Blob): Promise<StudioDownloadResult> {
-  if (!bridge()) return false;
-  const project = projectShown();
-  if (!project) throw new Error('no project shown');
-  const res = await fetch(
-    api(`/api/exports/${encodeURIComponent(project)}?name=${encodeURIComponent(name)}`),
-    {
-      method: 'POST',
-      // The server takes an export only with a type of its own, as `httpStudioApi().saveExport` sends.
-      headers: { 'content-type': blob.type || 'application/octet-stream' },
-      body: blob
-    }
-  );
-  const answer = (await res.json().catch(() => ({}))) as { path?: unknown; error?: unknown };
-  // The Studio's status line changes next: the window draws the embed for a moment.
-  activity(true);
-  if (!res.ok || typeof answer.path !== 'string') {
-    throw new Error(typeof answer.error === 'string' ? answer.error : `status ${res.status}`);
-  }
-  return { name: answer.path.slice(answer.path.lastIndexOf('/') + 1), path: answer.path };
+export function downloadFor(hasBridge: boolean): StudioHostAdapter['download'] {
+  return hasBridge ? undefined : () => false;
 }
 
 /** Keeps the shell's address on the project shown, so a reload of the embed shows it again. */
@@ -196,7 +163,6 @@ function followInTop(project: string, file?: string) {
 
 /** Remembers the shown project and file in the shell's address (`onViewChange` of the Studio). */
 export function followView(view: { project: string; file: { slug: string } }): void {
-  shownProject = view.project;
   followInTop(view.project, view.file.slug);
 }
 
@@ -215,10 +181,7 @@ export function openCodeHost(): StudioHostAdapter {
     if (!message) return;
     if (handled.seen(String(raw?.type), raw?.action, performance.now())) return;
     if (message.type === 'zoom' && raw?.action !== 'fit' && !claimZoom('message')) return;
-    if (message.type === 'canvas') {
-      shownProject = message.project;
-      followInTop(message.project);
-    }
+    if (message.type === 'canvas') followInTop(message.project);
     emit(message);
   });
   return {
@@ -228,6 +191,8 @@ export function openCodeHost(): StudioHostAdapter {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    download
+    get download() {
+      return downloadFor(bridge() !== undefined);
+    }
   };
 }

@@ -8,7 +8,7 @@ Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents): the canv
 
 ## Install
 
-The current version is 0.1.1 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.2 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -102,11 +102,16 @@ OpenCode Desktop zooms the whole panel page on Cmd/Ctrl + = and - (and a pinch, 
 
 **Export** at the top right (Shift + Cmd/Ctrl + E; in a narrow panel, in the "⋯" menu), **Export…** in the "⋯" menu of each artboard's header and Export in the "⋯" menu of the selection's bar save an artboard, the selected element (optionally on a transparent background) or every artboard of the file as PNG (1x or 2x), SVG, PDF or HTML. Several artboards come as one ZIP, or as one PDF with a page per artboard. PNG, SVG and PDF are drawn from the page as the Studio shows it: images and fonts from other sites that do not allow it are left out (the status line says how many), and PDF text is not selectable.
 
-The Studio panel cannot download files, so they are saved in the project, in `.canvas4agents/exports/` (at most 100 MB each), and the status line says where ("Exported home.png in .canvas4agents/exports"). A file of the same name is never replaced: the new one gets `-2`, `-3` and so on. In a plain browser (`pnpm studio`) the files download as usual.
+The menu's **Save** choice says where the file goes, and the Studio remembers it:
 
-The agent exports with `canvas_export`, into the same folder by default and with the same rule: a second export of `home.png` is `home-2.png`. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
+- **Save as…** (the default): your system's save dialog opens (on macOS the standard one, on Windows the Windows one, on Linux zenity's or kdialog's when installed), in the folder you chose last for this project, else Downloads. The file is saved where you pick, and the status line says the file and its folder ("Saved home@2x.png in Desktop"), with **Show in Finder** (Explorer on Windows) and **Open**. Closing the dialog saves nothing and the status line says "Canceled". The dialog replaces a file only when it asked you first. When no dialog can open (OpenCode running over SSH, Linux without a display or without zenity or kdialog), the file goes to the project's export folder and the status line says why.
+- **In the project**: the file is saved in `.canvas4agents/exports/` of the project (at most 100 MB each), and the status line says where ("Exported home.png in .canvas4agents/exports"). A file of the same name is never replaced: the new one gets `-2`, `-3` and so on.
 
-The Export menu lists the project's 10 latest exports, yours and the agent's, newest first, with their format and age. **Open** opens one in its default app on your computer and **Reveal** shows it in its folder (Finder on macOS, Explorer on Windows; elsewhere the folder opens with `xdg-open`). Only files directly in the export folder can be opened, and only by the Studio page itself.
+In a plain browser (`pnpm studio`) Save as… downloads the file as usual.
+
+The agent exports with `canvas_export`, into `.canvas4agents/exports/` by default and with the same rule: a second export of `home.png` is `home-2.png`. When you name a place ("save it on my Desktop"), it also takes an absolute or `~` path: a folder that exists, or one file with the format's extension, never replaced unless asked. It never opens a dialog. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
+
+The Export menu lists the project's 10 latest exports, yours and the agent's, newest first, with their format and age: the export folder and the files you saved with Save as…. **Open** opens one in its default app on your computer and **Reveal** shows it in its folder (Finder on macOS, Explorer on Windows; elsewhere the folder opens with `xdg-open`). Only those files can be opened, and only by the Studio page itself.
 
 ### Files
 
@@ -129,7 +134,7 @@ You can edit the files with any editor; the Studio picks up the change. A canvas
 | `canvas_apply`          | Changes part of an artboard, at the version the agent read                           |
 | `canvas_arrange`        | Moves artboards in the file's rows and columns, at the layout version it read        |
 | `canvas_capture`        | Returns an image of an artboard as the Studio renders it                             |
-| `canvas_export`         | Saves artboards as PNG, SVG, PDF or HTML files in `.canvas4agents/exports/`          |
+| `canvas_export`         | Saves artboards as PNG, SVG, PDF or HTML (default folder `.canvas4agents/exports/`)  |
 | `canvas_comments`       | Lists the comments on the artboards                                                  |
 | `canvas_reply_comment`  | Replies to a comment                                                                 |
 | `canvas_components`     | Lists the project components of the Components file                                  |
