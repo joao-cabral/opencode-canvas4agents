@@ -5,7 +5,7 @@ import 'canvas4agents/react/styles.css';
 import '@canvas4agents/studio/styles.css';
 import { httpStudioApi, mountStudio, startPageZoomInput } from '@canvas4agents/studio';
 import { activity, claimZoom, followView, openCodeHost, watchActivity } from './host.js';
-import { panelBase } from './panel.js';
+import { panelBase, panelLiveUrl } from './panel.js';
 
 // The Studio is always dark; popovers render in <body>, so the theme class goes on <html>.
 document.documentElement.classList.add('c4a-dark');
@@ -16,10 +16,13 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 const base = panelBase(location.pathname);
 const project = new URLSearchParams(location.search).get('canvas');
+const liveUrl = panelLiveUrl(location.pathname);
 mountStudio(root, {
   api: httpStudioApi({ base }),
   host: openCodeHost(),
   ...(base ? { lockProject: true, ...(project ? { project } : {}) } : {}),
+  // The live hub binds this connection to the panel's project (its token).
+  ...(liveUrl ? { liveUrl } : {}),
   // A tooltip that shows or hides changes the frame: the window must draw it.
   canvasHost: { onTooltipChange: () => activity(true) },
   onViewChange: followView,

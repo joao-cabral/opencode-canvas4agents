@@ -32,7 +32,7 @@ export const NOTES: Partial<Record<CanvasToolName, string>> = {
   canvas_arrange:
     'The Studio panel shows the new layout. The user can also drag an artboard by its name there; their move arrives as a note in their next message.',
   canvas_export:
-    "PNG, SVG and PDF need the Studio panel open, as canvas_capture does; HTML does not. Files the user exports from the Studio's Export menu go to .canvas4agents/exports/ too.",
+    "PNG, SVG and PDF need the Studio panel open, as canvas_capture does; HTML does not. Files the user exports from the Studio's Export menu go where they pick in the save dialog (Save as…) or to .canvas4agents/exports/ (In the project).",
   canvas_design_context:
     'It also says which design skills are installed (Craft, Impeccable) and whether the design check runs.'
 };

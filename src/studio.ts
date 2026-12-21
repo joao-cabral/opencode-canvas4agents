@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type LiveHub, SKILL_DIR, startLiveHub } from '@canvas4agents/mcp';
-import { createStudioHandler } from '@canvas4agents/studio/server';
+import { createStudioHandler, type StudioHandlerOptions } from '@canvas4agents/studio/server';
 import { type Project, slug, Workspace } from '@canvas4agents/workspace';
 import { ActivityHub, DesignFindings, DraftTracker } from 'canvas4agents/agent';
 import { DesignCheck } from './design/check.js';
@@ -43,8 +43,17 @@ export interface Runtime {
   design?: DesignCheck;
   /** The latest design-check findings per artboard, which the Studio shows. */
   findings?: DesignFindings;
-  /** Panel tokens and the project key each one reaches (see {@link panelUrl}). */
+  /** Panel tokens and the project key each one reaches (see {@link studioUrl}). */
   panels?: Map<string, string>;
+  /**
+   * The projects a live hub connection may reach, read by the hub at each upgrade. Each start of
+   * the Studio swaps it in, so the hub (made once) follows the code loaded last.
+   */
+  liveProjects?: (url: URL) => readonly string[] | undefined;
+  /** Whether {@link hub} reads {@link liveProjects} (a hub made by an older load does not). */
+  hubScoped?: boolean;
+  /** The last (re)start of the hub: Locations load at once, and each start waits for the one before. */
+  hubStarting?: Promise<void>;
   starting?: Promise<void>;
 }
 
@@ -113,6 +122,11 @@ export interface StudioOptions {
    * own project.
    */
   readonly unscoped?: boolean;
+  /**
+   * The Export menu's Save as…: `true` (default) shows the system's save dialog on this machine
+   * (the core's `saveDialog`); tests pass a function instead.
+   */
+  readonly saveDialog?: StudioHandlerOptions['saveDialog'];
 }
 
 /** Starts the Studio and the live hub once, or swaps the running Studio over to this code. */
@@ -123,14 +137,16 @@ export async function startStudio(
 ): Promise<void> {
   /** The projects each panel request may reach, set by the listener from its address. */
   const scopes = new WeakMap<IncomingMessage, readonly string[]>();
-  const handle = handler(state, log, scopes);
+  const handle = handler(state, log, scopes, options.saveDialog ?? true);
   // The core's handler answers every request and never rejects.
   const listener = (req: IncomingMessage, res: ServerResponse) => {
     if (scope(state, req, res, scopes, options.unscoped === true)) void handle(req, res);
   };
+  state.liveProjects = (url) => liveScope(state, url, options.unscoped === true);
   if (state.http) {
     state.http.removeAllListeners('request');
     state.http.on('request', listener);
+    await startHub(state, log);
     return;
   }
   state.starting ??= (async () => {
@@ -142,14 +158,65 @@ export async function startStudio(
     state.http = http;
     state.url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/`;
     log(`studio at ${state.url}`);
-    try {
-      state.hub = await startLiveHub({ port: 0, log, activity: activityOf(state) });
-    } catch (error) {
-      state.hubError = String(error);
-      log(`live hub failed: ${state.hubError}`);
-    }
+    await startHub(state, log);
   })();
   await state.starting;
+}
+
+/**
+ * Starts the live hub, or starts it again on its port when an older load of the code made it
+ * (without the panel check, or on an activity hub this code no longer publishes to). Its
+ * `allowedProjects` reads the runtime at each upgrade, so later loads and new panels count.
+ */
+function startHub(state: Runtime, log: (message: string) => void): Promise<void> {
+  state.hubStarting = (state.hubStarting ?? Promise.resolve()).then(() => hubFor(state, log));
+  return state.hubStarting;
+}
+
+async function hubFor(state: Runtime, log: (message: string) => void): Promise<void> {
+  const activity = activityOf(state);
+  const previous = state.hub;
+  if (previous && state.hubScoped && previous.activity === activity) return;
+  if (!previous && state.hubError) return;
+  // The port first: it is read from the server, which a close forgets.
+  const port = previous?.port ?? 0;
+  if (previous) await previous.close().catch(() => {});
+  const options = {
+    log,
+    activity,
+    // Only the Studio's own page (the panel and its zoom shell's frame share its origin).
+    allowedOrigins: [new URL(state.url ?? '').origin],
+    allowedProjects: (_request: IncomingMessage, url: URL) => state.liveProjects?.(url) ?? []
+  };
+  try {
+    state.hub = await startLiveHub({ ...options, port }).catch((error: unknown) => {
+      if (!previous) throw error;
+      return startLiveHub({ ...options, port: 0 });
+    });
+    state.hubScoped = true;
+    delete state.hubError;
+  } catch (error) {
+    delete state.hub;
+    state.hubError = String(error);
+    log(`live hub failed: ${state.hubError}`);
+  }
+}
+
+/** Where a panel's live connection goes: `ws://127.0.0.1:<hub port>/p/<token>/live`. */
+const LIVE_PATH = /^\/p\/([A-Za-z0-9_-]{16,64})\/live$/;
+
+/**
+ * The projects a live hub connection may reach: its panel's project, from the token in its path.
+ * An unknown token reaches none (the hub closes it with `LIVE_CLOSE_PROJECT`), and so does a
+ * connection outside panels, unless `unscoped` (`pnpm studio`), where it reaches every project.
+ */
+export function liveScope(state: Runtime, url: URL, unscoped: boolean): readonly string[] | undefined {
+  const token = LIVE_PATH.exec(url.pathname)?.[1];
+  if (token) {
+    const key = state.panels?.get(token);
+    return key ? [key] : [];
+  }
+  return unscoped && !url.pathname.startsWith(PANEL_PREFIX) ? undefined : [];
 }
 
 /** Where panel addresses start: `/p/<token>/`. */
@@ -205,7 +272,8 @@ function refuse(req: IncomingMessage, res: ServerResponse): false {
 function handler(
   state: Runtime,
   log: (message: string) => void,
-  scopes: WeakMap<IncomingMessage, readonly string[]>
+  scopes: WeakMap<IncomingMessage, readonly string[]>,
+  saveDialog: NonNullable<StudioHandlerOptions['saveDialog']>
 ) {
   return createStudioHandler({
     workspace: state.workspace,
@@ -220,6 +288,9 @@ function handler(
     allowedProjects: (req) => scopes.get(req),
     // Open and Reveal of the Export menu's recent exports: `open`, `explorer` or `xdg-open` here.
     openExports: true,
+    // Save as… of the Export menu: the system's save dialog, on this machine (osascript, PowerShell,
+    // zenity or kdialog, without a shell); without one the file goes to the export folder.
+    saveDialog,
     appRoot: STUDIO_ROOT,
     origin: () => state.url,
     onError: (error, req) => log(`studio: ${req.method} ${req.url?.split('?')[0]} failed: ${String(error)}`)
@@ -275,7 +346,8 @@ export async function canvasFor(
 
 /**
  * The Studio's address for a panel on one project (and one of its files): `/p/<token>/`, which
- * reaches that project only. Without a project, the server's own address.
+ * reaches that project only; the page connects to the live hub under the same token, on the port
+ * the state reports (`studio/src/panel.ts`). Without a project, the server's own address.
  */
 export function studioUrl(state: Runtime, project?: string, file?: string): string {
   if (!state.url) return '';

@@ -292,6 +292,64 @@ describe('exports from the Studio (the core routes, as the plugin wires them)', 
   });
 });
 
+describe('Save as… from the Studio (the core route, as the plugin wires it)', () => {
+  const saveAs = (name: string, options: { origin?: string; key?: string } = {}) =>
+    call('POST', api(`/api/exports/${options.key ?? project.key}/save-as?name=${encodeURIComponent(name)}`), {
+      body: 'png',
+      origin: options.origin ?? own(),
+      type: 'image/png'
+    });
+  /** What the fake dialog was asked, and what it answers next. */
+  const asked: string[] = [];
+  let answer: { canceled: true } | { path: string; tool: 'osascript' } = { canceled: true };
+
+  before(() =>
+    startStudio(state, () => {}, {
+      saveDialog: async (request) => {
+        asked.push(request.name);
+        return answer;
+      }
+    })
+  );
+  after(() => startStudio(state, () => {}));
+
+  it('writes nothing when the person cancels the dialog, and says so', async () => {
+    answer = { canceled: true };
+    const canceled = await saveAs('cancel.png');
+    assert.equal(canceled.status, 200);
+    assert.equal(JSON.parse(canceled.body).status, 'canceled');
+    assert.deepEqual(asked, ['cancel.png']);
+  });
+
+  it('writes where the dialog answered and lists it with the exports', async () => {
+    const elsewhere = await mkdtemp(path.join(tmpdir(), 'c4a save as-'));
+    try {
+      answer = { path: path.join(elsewhere, 'chosen.png'), tool: 'osascript' };
+      const saved = await saveAs('home.png');
+      assert.equal(saved.status, 200);
+      const body = JSON.parse(saved.body);
+      assert.equal(body.status, 'saved');
+      assert.equal(body.export.path, path.join(elsewhere, 'chosen.png'));
+      assert.equal(await readFile(path.join(elsewhere, 'chosen.png'), 'utf8'), 'png');
+      const listed = JSON.parse((await call('GET', api(`/api/exports/${project.key}`))).body);
+      assert.ok(listed.exports.some((entry: { path: string }) => entry.path === body.export.path));
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses another project's key and other origins before any dialog", async () => {
+    asked.splice(0);
+    assert.equal((await saveAs('x.png', { key: '000000000000' })).status, 403);
+    const other = state.workspace.open(path.join(root, 'save-as-other'));
+    await other.sync(0);
+    assert.equal((await saveAs('x.png', { key: other.key })).status, 403);
+    assert.equal((await saveAs('x.png', { origin: 'https://example.com' })).status, 403);
+    assert.equal((await saveAs('../x.png')).status, 400);
+    assert.deepEqual(asked, []);
+  });
+});
+
 describe('panels: one project per panel address', () => {
   const otherRoot = path.join(root, 'other');
   const other = state.workspace.open(otherRoot);
