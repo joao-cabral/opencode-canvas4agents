@@ -4,6 +4,8 @@ Design with your agent in OpenCode. Every page and component the agent creates b
 
 Built on [canvas4agents](https://github.com/joao-cabral/canvas4agents): the canvas, the tools and the Studio come from its packages, and this plugin connects them to OpenCode.
 
+Website: https://canvas4agents.dev/opencode/
+
 > Early preview. It needs OpenCode 2.6.4 or newer, and the Studio panel uses OpenCode Desktop's experimental GUI plugin API.
 
 ## Install
