@@ -3,8 +3,9 @@ import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { canvasOf, panelOf, panelMessage, hasRoutes, routeDirectory, sameFolder } =
+const { linkOf, canvasOf, panelOf, panelMessage, hasRoutes, routeDirectory, sameFolder } =
   require('../../gui/host.js') as {
+    linkOf: (message: unknown) => string;
     canvasOf: (url: string) => string | null;
     panelOf: (url: unknown) => string;
     panelMessage: (panel: { width: number; height: number } | null) => object | null;
@@ -12,6 +13,23 @@ const { canvasOf, panelOf, panelMessage, hasRoutes, routeDirectory, sameFolder }
     routeDirectory: (route: unknown) => string;
     sameFolder: (a: unknown, b: unknown) => boolean;
   };
+
+describe('links', () => {
+  it("opens only this project's pages on GitHub", () => {
+    const changelog = 'https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md';
+    assert.equal(linkOf({ url: changelog }), changelog);
+    for (const url of [
+      'https://example.com/',
+      'https://github.com/someone/else',
+      'https://github.com.example.com/joao-cabral/x/',
+      'https://github.com/joao-cabral/../someone/x',
+      'file:///etc/passwd',
+      undefined
+    ]) {
+      assert.equal(linkOf({ url }), '', String(url));
+    }
+  });
+});
 
 describe('routes', () => {
   it('uses App.Route only where the host has it and its signal', () => {
