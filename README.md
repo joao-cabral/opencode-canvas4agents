@@ -10,7 +10,7 @@ Website: https://canvas4agents.dev/opencode/
 
 ## Install
 
-The current version is 0.1.2 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.3 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -28,7 +28,9 @@ OpenCode Desktop asks you to approve the plugin and lists what it needs: embedde
 
 ## Updating
 
-1. Check for a new version with `opencode plugin check`, and install it with `opencode plugin update opencode-canvas4agents`.
+The Studio shows a notice when there is a new version, with the command to copy, and the agent tells you once. **Dismiss** hides it until the next version. The plugin asks npm at most once a day, only for its public versions, and never updates itself; turn it off with the [`updateCheck` option](#options) or the `NO_UPDATE_NOTIFIER=1` environment variable.
+
+1. Check for a new version yourself with `opencode plugin check`, and install it with `opencode plugin update opencode-canvas4agents`.
 2. Reload the plugin from Settings > Extensions > Plugins in OpenCode Desktop, or restart OpenCode.
 3. When a version changes the panel's window part, OpenCode Desktop asks you to approve the plugin again.
 
@@ -127,20 +129,20 @@ You can edit the files with any editor; the Studio picks up the change. A canvas
 
 ### Agent tools
 
-| Tool                    | What it does                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations, at a place in the layout      |
-| `canvas_list`           | Lists the canvas files and their artboards                                           |
-| `canvas_read`           | Returns an artboard's current HTML and version                                       |
-| `canvas_describe`       | Returns a short outline with element ids, or without an id the file's layout         |
-| `canvas_apply`          | Changes part of an artboard, at the version the agent read                           |
-| `canvas_arrange`        | Moves artboards in the file's rows and columns, at the layout version it read        |
-| `canvas_capture`        | Returns an image of an artboard as the Studio renders it                             |
-| `canvas_export`         | Saves artboards as PNG, SVG, PDF or HTML (default folder `.canvas4agents/exports/`)  |
-| `canvas_comments`       | Lists the comments on the artboards                                                  |
-| `canvas_reply_comment`  | Replies to a comment                                                                 |
-| `canvas_components`     | Lists the project components of the Components file                                  |
-| `canvas_design_context` | Returns a summary of DESIGN.md and PRODUCT.md, and which design skills are installed |
+| Tool                    | What it does                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations, at a place in the layout                                   |
+| `canvas_list`           | Lists the canvas files and their artboards                                                                        |
+| `canvas_read`           | Returns an artboard's current HTML and version                                                                    |
+| `canvas_describe`       | Returns a short outline with element ids, or without an id the file's layout                                      |
+| `canvas_apply`          | Changes part of an artboard, at the version the agent read                                                        |
+| `canvas_arrange`        | Moves artboards in the file's rows and columns, at the layout version it read                                     |
+| `canvas_capture`        | Returns an image of an artboard as the Studio renders it                                                          |
+| `canvas_export`         | Saves artboards as PNG, SVG, PDF, HTML, GIF, WebP, MP4 or animated SVG (default folder `.canvas4agents/exports/`) |
+| `canvas_comments`       | Lists the comments on the artboards                                                                               |
+| `canvas_reply_comment`  | Replies to a comment                                                                                              |
+| `canvas_components`     | Lists the project components of the Components file                                                               |
+| `canvas_design_context` | Returns a summary of DESIGN.md and PRODUCT.md, and which design skills are installed                              |
 
 Every tool takes an optional `file` (a canvas file's name); `canvas_create` makes the file when it is new. Without it, a tool uses the file open in the Studio, else the one changed last. Artboard ids may name their file, as in `landing:home`. `canvas_capture`, `canvas_reply_comment` and `canvas_export` (except HTML) need the Studio panel; they open it (on the artboard's file) when it shows another.
 
@@ -151,7 +153,12 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
   "plugins": [
     {
       "package": "opencode-canvas4agents",
-      "options": { "designs": ".opencode/designs", "proposals": 2, "designCheck": "auto" }
+      "options": {
+        "designs": ".opencode/designs",
+        "proposals": 2,
+        "designCheck": "auto",
+        "updateCheck": true
+      }
     }
   ]
 }
@@ -162,6 +169,7 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
 | `designs`     | `.opencode/designs` | Folder, relative to the project, where the canvas is saved                                                                                 |
 | `proposals`   | `2`                 | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                               |
 | `designCheck` | `"auto"`            | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
+| `updateCheck` | `true`              | Ask npm once a day whether there is a newer version of the plugin (see [Updating](#updating))                                              |
 
 An invalid option falls back to its default with a warning in the log.
 

@@ -12,6 +12,7 @@ import { createStudioHandler, type StudioHandlerOptions } from '@canvas4agents/s
 import { type Project, slug, Workspace } from '@canvas4agents/workspace';
 import { ActivityHub, DesignFindings, DraftTracker } from 'canvas4agents/agent';
 import { DesignCheck } from './design/check.js';
+import type { PluginUpdate } from './update.js';
 
 /** The built Studio page; dist/studio.js and src/studio.ts both sit one level below the package root. */
 export const STUDIO_ROOT = fileURLToPath(new URL('../studio/dist/', import.meta.url));
@@ -43,6 +44,9 @@ export interface Runtime {
   design?: DesignCheck;
   /** The latest design-check findings per artboard, which the Studio shows. */
   findings?: DesignFindings;
+  /** New versions of the plugin (`update.ts`), when it looks for them, and the version it runs. */
+  update?: PluginUpdate;
+  updateFor?: string;
   /** Panel tokens and the project key each one reaches (see {@link studioUrl}). */
   panels?: Map<string, string>;
   /**
@@ -282,6 +286,7 @@ function handler(
     activity: activityOf(state),
     drafts: draftsOf(state),
     designFindings: findingsOf(state),
+    ...(state.update ? { update: state.update } : {}),
     onMessage: (message) => enqueue(state, JSON.stringify(message)),
     routes: (req, res, url) => routes(state, req, res, url, scopes.get(req)),
     // A panel reaches its own project only; a request outside panels (`unscoped`) every one.

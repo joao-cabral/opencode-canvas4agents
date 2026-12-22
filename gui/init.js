@@ -23,6 +23,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Dialog = ctx.GetService("Dialog")
   const Tabs = ctx.GetService("Tabs")
   const Toast = ctx.GetService("Toast")
+  const System = ctx.GetService("System")
   const changed = ctx.CreateSignal()
   /** An index or the selection changed: the pill above the chat draws again. */
   const indexed = ctx.CreateSignal()
@@ -206,6 +207,11 @@ module.exports = plugin.defineWindow((ctx) => {
     }
     if (message.type === "ping" && state.embed) {
       Embeds.PostMessage(state.embed, { type: "pong", at: Date.now() })
+      return
+    }
+    if (message.type === "link") {
+      const url = host.linkOf(message)
+      if (url) System.OpenExternal(url)
       return
     }
     if (message.type === "hello") {

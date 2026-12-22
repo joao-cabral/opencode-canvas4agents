@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { indexChanges, projectIndex } from '@canvas4agents/workspace';
 import { Plugin } from '@opencode/plugin';
 import { CREATE_TOOL } from 'canvas4agents/agent';
@@ -18,6 +19,7 @@ import {
   studioUrl
 } from './studio.js';
 import { addTools } from './tools.js';
+import { checksUpdates, pluginUpdate, updateFile, versionAt } from './update.js';
 
 type SessionID = Parameters<Plugin.Context['session']['interrupt']>[0]['sessionID'];
 
@@ -33,6 +35,17 @@ export default Plugin.define({
 
     const state = runtime(options.designs);
     designOf(state).configure(options.designCheck, log);
+    if (!checksUpdates(options.updateCheck, fileURLToPath(import.meta.url), process.env)) {
+      delete state.update;
+      delete state.updateFor;
+    } else {
+      const version = versionAt(fileURLToPath(new URL('../', import.meta.url)));
+      // Kept over a reload of the same version, so the agent does not tell about it again.
+      if (!state.update || state.updateFor !== version) {
+        state.update = pluginUpdate({ current: version, file: updateFile() });
+        state.updateFor = version;
+      }
+    }
     await startStudio(state, log);
     const canvas = state.workspace.open(ctx.location.directory);
 

@@ -197,3 +197,14 @@ exports.canvasEventAction = (data, routed) => {
 
 /** How many sessions' Studio openings the window keeps for when the person goes there. */
 exports.PENDING_LIMIT = 20
+
+/**
+ * The page a `link` message asks to open in the system's browser, or "": only this project's pages
+ * on GitHub (what changed in a new version), as an artboard's own scripts run near the bridge.
+ */
+exports.linkOf = (message) => {
+  const url = message && typeof message.url === "string" ? message.url : ""
+  return /^https:\/\/github\.com\/joao-cabral\/[\w.-]+\/[\w./#-]*$/.test(url) && !url.includes("..")
+    ? url
+    : ""
+}

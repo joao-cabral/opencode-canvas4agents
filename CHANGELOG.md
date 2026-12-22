@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+Built on canvas4agents 0.3.0-alpha.24. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
+
+### Added
+
+- You hear of new versions: the Studio shows a notice with the update command, **What's new** and **Dismiss** (until the next version), and the agent tells you once. The plugin asks npm at most once a day and never updates itself; the `updateCheck` option or `NO_UPDATE_NOTIFIER` turns it off.
+- Small animations: an artboard with CSS animations has an **Animation** button that plays it in place, the preview has play, pause and a time bar, and the agent can capture several moments of it at once.
+- Export an animation as GIF, animated WebP, MP4 or animated SVG, and an artboard or element as component code, from the Export menu; `canvas_export` writes the animated formats too.
+
+### Fixed
+
+- Animated elements that fade in, and borders or paddings set with a CSS variable, were missing from captures and exports.
+
 ## [0.1.2] - 2026-12-20
 
 Built on canvas4agents 0.3.0-alpha.22. OpenCode Desktop asks you to approve the plugin again, since its window part changed (its version).

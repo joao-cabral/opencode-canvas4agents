@@ -14,9 +14,16 @@ export interface Options {
    * it is installed, `off` never runs it, a path names the detector to run.
    */
   readonly designCheck: DesignCheckSetting;
+  /** Whether to ask npm, once a day, for a newer version of the plugin. */
+  readonly updateCheck: boolean;
 }
 
-export const DEFAULTS: Options = { designs: '.opencode/designs', proposals: 2, designCheck: 'auto' };
+export const DEFAULTS: Options = {
+  designs: '.opencode/designs',
+  proposals: 2,
+  designCheck: 'auto',
+  updateCheck: true
+};
 
 /**
  * Reads the options, keeping the default for each invalid one and saying why. An invalid option
@@ -53,10 +60,16 @@ export function parseOptions(raw: unknown): { options: Options; warnings: string
     }
   }
 
+  let updateCheck = DEFAULTS.updateCheck;
+  if (input.updateCheck !== undefined) {
+    if (typeof input.updateCheck === 'boolean') updateCheck = input.updateCheck;
+    else warnings.push(`updateCheck must be true or false; using ${DEFAULTS.updateCheck}`);
+  }
+
   for (const key of Object.keys(input)) {
     if (!(key in DEFAULTS)) warnings.push(`unknown option ${key} is ignored`);
   }
-  return { options: { designs, proposals, designCheck }, warnings };
+  return { options: { designs, proposals, designCheck, updateCheck }, warnings };
 }
 
 /** Absolute paths and paths that climb out of the project. */

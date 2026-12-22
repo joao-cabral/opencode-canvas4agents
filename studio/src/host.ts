@@ -148,6 +148,18 @@ export function downloadFor(hasBridge: boolean): StudioHostAdapter['download'] {
   return hasBridge ? undefined : () => false;
 }
 
+/**
+ * The host's `openLink`: with the bridge, the window opens the page in the system's browser (an
+ * embed opens no tabs); a plain browser follows the link itself. Read at each click, as above.
+ */
+export function openLinkFor(send: ((payload: unknown) => void) | undefined): StudioHostAdapter['openLink'] {
+  if (!send) return undefined;
+  return (url) => {
+    send({ type: 'link', url });
+    return true;
+  };
+}
+
 /** Keeps the shell's address on the project shown, so a reload of the embed shows it again. */
 function followInTop(project: string, file?: string) {
   try {
@@ -193,6 +205,10 @@ export function openCodeHost(): StudioHostAdapter {
     },
     get download() {
       return downloadFor(bridge() !== undefined);
+    },
+    get openLink() {
+      const host = bridge();
+      return openLinkFor(host && ((payload) => host.postMessage(payload)));
     }
   };
 }
