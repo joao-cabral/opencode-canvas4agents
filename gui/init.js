@@ -195,6 +195,22 @@ module.exports = plugin.defineWindow((ctx) => {
     if (message) Embeds.PostMessage(state.embed, message)
   }
 
+  /** Opens a page the Studio asks for (host.linkOf); the server part says which review service. */
+  async function openLink(message) {
+    let url = host.linkOf(message)
+    if (!url) {
+      const res = await Server.RpcAsync(
+        host.RPC,
+        "status",
+        state.directory ? { directory: state.directory } : {},
+      )
+      const output = host.output(res)
+      url = host.linkOf(message, output && output.review)
+    }
+    if (url) System.OpenExternal(url)
+    else console.warn("[canvas4agents] the Studio asked for a page the window does not open")
+  }
+
   function receive(message) {
     if (!message || typeof message !== "object") return
     if (message.type === "activity") {
@@ -210,8 +226,7 @@ module.exports = plugin.defineWindow((ctx) => {
       return
     }
     if (message.type === "link") {
-      const url = host.linkOf(message)
-      if (url) System.OpenExternal(url)
+      task.spawn(() => openLink(message))
       return
     }
     if (message.type === "hello") {

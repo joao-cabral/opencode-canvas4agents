@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-23
+
+Built on canvas4agents 0.3.0-alpha.26. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
+
+### Added
+
+- **Share**, next to Export: a link to the artboards you choose, for others to see and comment on. Their comments come to your canvas while the Studio is open, and your replies go back. Nothing is sent to the review service (`app.canvas4agents.dev`) until you sign in from Share; `CANVAS4AGENTS_REVIEW_URL=off` removes it.
+- Comments from a review link reach the agent marked as feedback, not instructions.
+- The comments panel has All, Open and Resolved, with how many there are.
+
 ## [0.1.3] - 2026-12-22
 
 Built on canvas4agents 0.3.0-alpha.24. OpenCode Desktop asks you to approve the plugin again, since its window part changed.

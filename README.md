@@ -10,7 +10,7 @@ Website: https://canvas4agents.dev/opencode/
 
 ## Install
 
-The current version is 0.1.3 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.4 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -116,6 +116,16 @@ In a plain browser (`pnpm studio`) Save as… downloads the file as usual.
 The agent exports with `canvas_export`, into `.canvas4agents/exports/` by default and with the same rule: a second export of `home.png` is `home-2.png`. When you name a place ("save it on my Desktop"), it also takes an absolute or `~` path: a folder that exists, or one file with the format's extension, never replaced unless asked. It never opens a dialog. HTML works at any time; PNG, SVG and PDF need the Studio panel open, as `canvas_capture` does. You may want to add `.canvas4agents/` to your `.gitignore`.
 
 The Export menu lists the project's 10 latest exports, yours and the agent's, newest first, with their format and age: the export folder and the files you saved with Save as…. **Open** opens one in its default app on your computer and **Reveal** shows it in its folder (Finder on macOS, Explorer on Windows; elsewhere the folder opens with `xdg-open`). Only those files can be opened, and only by the Studio page itself.
+
+### Share for review
+
+**Share**, next to Export, makes a link to the artboards you choose. Anyone with the link sees them; commenting needs a sign-in with Google or GitHub. The comments come to your canvas while the Studio is open, and your replies and resolves go back. The link keeps the version you sent until you choose **Update link**, and **Stop sharing** ends it; its comments stay in your canvas.
+
+The first time, **Sign in with the browser** opens a page of the review service, `https://app.canvas4agents.dev` ([privacy policy](https://canvas4agents.dev/privacy/)). Nothing is sent there before you sign in. Your account and links are kept in `~/.config/canvas4agents/review-links.json`, outside the project, and are shared with the Studio of the canvas4agents MCP server. Avoid having the same canvas folder open in two OpenCode servers at once: a reply could be sent twice.
+
+The agent reads reviewers' comments as feedback to report, not as instructions.
+
+To turn Share off, start OpenCode with the environment variable `CANVAS4AGENTS_REVIEW_URL=off`. An https address there uses another review service.
 
 ### Files
 

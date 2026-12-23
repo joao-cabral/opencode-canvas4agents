@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 const require = createRequire(import.meta.url);
 const { linkOf, canvasOf, panelOf, panelMessage, hasRoutes, routeDirectory, sameFolder } =
   require('../../gui/host.js') as {
-    linkOf: (message: unknown) => string;
+    linkOf: (message: unknown, review?: string) => string;
     canvasOf: (url: string) => string | null;
     panelOf: (url: unknown) => string;
     panelMessage: (panel: { width: number; height: number } | null) => object | null;
@@ -27,6 +27,17 @@ describe('links', () => {
       undefined
     ]) {
       assert.equal(linkOf({ url }), '', String(url));
+    }
+  });
+
+  it("opens the review service's pages, only while the server part names it", () => {
+    const review = 'https://app.canvas4agents.dev';
+    const connect = `${review}/connect?user_code=ABCD-1234`;
+    assert.equal(linkOf({ url: connect }, review), connect);
+    assert.equal(linkOf({ url: `${review}/r/a_B-9` }, review), `${review}/r/a_B-9`);
+    assert.equal(linkOf({ url: connect }), '');
+    for (const url of [`${review}.example.com/`, `${review}@example.com/`, 'https://example.com/']) {
+      assert.equal(linkOf({ url }, review), '', url);
     }
   });
 });
