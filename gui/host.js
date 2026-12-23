@@ -200,11 +200,25 @@ exports.PENDING_LIMIT = 20
 
 /**
  * The page a `link` message asks to open in the system's browser, or "": only this project's pages
- * on GitHub (what changed in a new version), as an artboard's own scripts run near the bridge.
+ * on GitHub (what changed in a new version) and those of `review`, the review service's origin as
+ * the server part gives it (Share's sign-in and links), as an artboard's own scripts run near the
+ * bridge.
  */
-exports.linkOf = (message) => {
+exports.linkOf = (message, review) => {
   const url = message && typeof message.url === "string" ? message.url : ""
+  if (review && url.startsWith(`${review}/`) && /^[\w./:?=&%~-]+$/.test(url)) return url
   return /^https:\/\/github\.com\/joao-cabral\/[\w.-]+\/[\w./#-]*$/.test(url) && !url.includes("..")
     ? url
     : ""
+}
+
+/**
+ * The text a `copy` message asks to put on the clipboard, or "". The web view refuses the page's
+ * `navigator.clipboard.writeText` (observed in OpenCode Desktop 2.6.7), so the window copies the
+ * Studio's links and commands.
+ */
+exports.COPY_LIMIT = 4000
+exports.copyOf = (message) => {
+  const text = message && typeof message.text === "string" ? message.text : ""
+  return text.length <= exports.COPY_LIMIT ? text : ""
 }

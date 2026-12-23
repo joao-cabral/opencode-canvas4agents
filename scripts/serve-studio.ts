@@ -5,13 +5,14 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DEFAULTS } from '../src/options.js';
+import { configureReview } from '../src/review.js';
 import { runtime, startStudio, studioUrl } from '../src/studio.js';
 
 const folder = process.argv[2]
   ? path.resolve(process.argv[2])
   : await mkdtemp(path.join(tmpdir(), 'canvas4agents studio-'));
-const state = runtime(DEFAULTS.designs);
+const state = runtime();
+configureReview(state, process.env, (message) => console.log(message));
 await startStudio(state, (message) => console.log(message), { unscoped: true });
 const canvas = state.workspace.open(folder);
 

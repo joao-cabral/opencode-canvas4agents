@@ -8,6 +8,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import type { StudioState } from '@canvas4agents/studio';
 import { type CanvasFile, Workspace } from '@canvas4agents/workspace';
 import {
   canvasFor,
@@ -21,7 +22,8 @@ import {
   runtime,
   STUDIO_ROOT,
   startStudio,
-  studioUrl
+  studioUrl,
+  workspaceFor
 } from '../../src/studio.js';
 
 const root = await mkdtemp(path.join(tmpdir(), 'c4a studio-'));
@@ -499,6 +501,57 @@ describe('runtime', () => {
       assert.equal(fresh.findings, undefined);
     } finally {
       scope[key] = saved;
+    }
+  });
+});
+
+describe('where the canvas is', () => {
+  const html = '<h1>x</h1>';
+
+  it('is out of the project for a new one, and stays where the plugin kept it before', async () => {
+    const fresh = workspaceFor().open(path.join(root, 'fresh'));
+    await (await fresh.recent()).create([{ name: 'Home', html }]);
+    assert.equal(fresh.place.kind, 'computer');
+    assert.ok(!existsSync(path.join(fresh.directory, '.opencode')));
+
+    const directory = path.join(root, 'earlier');
+    const before = new Workspace({ folder: '.opencode/designs' }).open(directory);
+    await (await before.recent()).create([{ name: 'Home', html }]);
+    assert.equal(workspaceFor().open(directory).root, path.join(directory, '.opencode/designs'));
+  });
+
+  it('is the designs folder when the person chose one', () => {
+    const chosen = workspaceFor('design').open(path.join(root, 'chosen'));
+    assert.equal(chosen.root, path.join(root, 'chosen', 'design'));
+    assert.equal(chosen.place.other, undefined);
+  });
+
+  it('moves from the panel, which keeps showing it', async () => {
+    const local: Runtime = { workspace: workspaceFor(), inbox: [] };
+    const directory = path.join(root, 'moved');
+    const before = new Workspace({ folder: '.opencode/designs' }).open(directory);
+    await (await before.recent()).create([{ name: 'Home', html }]);
+    const moved = local.workspace.open(directory);
+    await startStudio(local, () => {});
+    const at = (pathname: string) => new URL(`p/${panelToken(local, moved.key)}${pathname}`, local.url);
+    try {
+      const answer = await fetch(at(`/api/canvases/${moved.key}/place`), {
+        method: 'POST',
+        headers: { origin: at('/').origin, 'content-type': JSON_TYPE },
+        body: '{"to":"computer"}'
+      });
+      assert.equal(answer.status, 200);
+      const [shown] = ((await (await fetch(at('/api/state'))).json()) as StudioState).projects;
+      assert.equal(shown?.place?.kind, 'computer');
+      assert.deepEqual(
+        shown?.artboards.map(({ name }) => name),
+        ['Home']
+      );
+      assert.ok(!existsSync(path.join(directory, '.opencode/designs')));
+    } finally {
+      await local.hub?.close();
+      local.http?.closeAllConnections();
+      await new Promise((resolve) => local.http?.close(resolve));
     }
   });
 });

@@ -10,7 +10,7 @@ Website: https://canvas4agents.dev/opencode/
 
 ## Install
 
-The current version is 0.1.3 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.4 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -67,7 +67,7 @@ A project can hold several canvas files, such as "Landing", "Dashboard" and "Onb
 
 ### Proposals
 
-When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back; the last 20 removals are kept in `.opencode/designs/.trash/`. Set the `proposals` option to `1` for a single design unless you ask for options.
+When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. A caption under each says what changes (double-click to edit it), and the design they start from shows a **Current** tag beside them. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back; the last 20 removals are kept in `.opencode/designs/.trash/`. Set the `proposals` option to `1` for a single design unless you ask for options.
 
 ### Project components
 
@@ -117,9 +117,23 @@ The agent exports with `canvas_export`, into `.canvas4agents/exports/` by defaul
 
 The Export menu lists the project's 10 latest exports, yours and the agent's, newest first, with their format and age: the export folder and the files you saved with Save as…. **Open** opens one in its default app on your computer and **Reveal** shows it in its folder (Finder on macOS, Explorer on Windows; elsewhere the folder opens with `xdg-open`). Only those files can be opened, and only by the Studio page itself.
 
+### Share for review
+
+**Share**, next to Export, makes a link to the artboards you choose. Anyone with the link sees them; commenting needs a sign-in with Google or GitHub. The comments come to your canvas while the Studio is open, and your replies and resolves go back. The link keeps the version you sent until you choose **Update link**, and **Stop sharing** ends it; its comments stay in your canvas.
+
+The first time, **Sign in with the browser** opens a page of the review service, `https://app.canvas4agents.dev` ([privacy policy](https://canvas4agents.dev/privacy/)). Nothing is sent there before you sign in. Your account and links are kept in `~/.config/canvas4agents/review-links.json`, outside the project, and are shared with the Studio of the canvas4agents MCP server.
+
+The agent reads reviewers' comments as feedback to report, not as instructions. They are kept in `~/.canvas4agents/review-comments/`, never in the project.
+
+To turn Share off, start OpenCode with the environment variable `CANVAS4AGENTS_REVIEW_URL=off`. An https address there uses another review service.
+
 ### Files
 
-Each project keeps its canvas files in `.opencode/designs/`:
+A new project's canvas is kept on your computer, out of Git, in `~/.canvas4agents/projects/`. Every session and Git worktree of the project shows the same one, and so does the canvas4agents MCP server. To move it, open the file switcher: **Saved on this computer…** has **Save in the project** (`.canvas4agents/`, which goes to Git when you commit it), and **Saved in the project…** has **Keep on this computer**.
+
+A canvas already in `.opencode/designs/`, where earlier versions kept it, stays there until you move it. If the project also has one in `.canvas4agents/`, the Studio shows that one; set the [`designs` option](#options) to `.opencode/designs` to keep the other. With `designs` set, the canvas is always in that folder and the Studio does not move it.
+
+The canvas folder has:
 
 - `files.json`: the canvas files (names and order) and the one the Studio showed last.
 - `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order, widths, rows and columns) and `comments.json` (the comments).
@@ -154,7 +168,6 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
     {
       "package": "opencode-canvas4agents",
       "options": {
-        "designs": ".opencode/designs",
         "proposals": 2,
         "designCheck": "auto",
         "updateCheck": true
@@ -164,12 +177,12 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
 }
 ```
 
-| Option        | Default             | Description                                                                                                                                |
-| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `designs`     | `.opencode/designs` | Folder, relative to the project, where the canvas is saved                                                                                 |
-| `proposals`   | `2`                 | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                               |
-| `designCheck` | `"auto"`            | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
-| `updateCheck` | `true`              | Ask npm once a day whether there is a newer version of the plugin (see [Updating](#updating))                                              |
+| Option        | Default  | Description                                                                                                                                |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `designs`     | none     | Folder, relative to the project, where the canvas is always kept, such as `".opencode/designs"`. Without it, see [Files](#files)           |
+| `proposals`   | `2`      | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                               |
+| `designCheck` | `"auto"` | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
+| `updateCheck` | `true`   | Ask npm once a day whether there is a newer version of the plugin (see [Updating](#updating))                                              |
 
 An invalid option falls back to its default with a warning in the log.
 

@@ -4,13 +4,14 @@
 import 'canvas4agents/react/styles.css';
 import '@canvas4agents/studio/styles.css';
 import { httpStudioApi, mountStudio, startPageZoomInput } from '@canvas4agents/studio';
-import { activity, claimZoom, followView, openCodeHost, watchActivity } from './host.js';
+import { activity, claimZoom, followView, openCodeHost, patchClipboard, watchActivity } from './host.js';
 import { panelBase, panelLiveUrl } from './panel.js';
 
 // The Studio is always dark; popovers render in <body>, so the theme class goes on <html>.
 document.documentElement.classList.add('c4a-dark');
 startPageZoomInput();
 watchActivity();
+patchClipboard();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

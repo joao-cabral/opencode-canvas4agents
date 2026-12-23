@@ -12,6 +12,8 @@ import { createStudioHandler, type StudioHandlerOptions } from '@canvas4agents/s
 import { type Project, slug, Workspace } from '@canvas4agents/workspace';
 import { ActivityHub, DesignFindings, DraftTracker } from 'canvas4agents/agent';
 import { DesignCheck } from './design/check.js';
+import { EARLIER_DESIGNS } from './options.js';
+import type { Review } from './review.js';
 import type { PluginUpdate } from './update.js';
 
 /** The built Studio page; dist/studio.js and src/studio.ts both sit one level below the package root. */
@@ -47,6 +49,8 @@ export interface Runtime {
   /** New versions of the plugin (`update.ts`), when it looks for them, and the version it runs. */
   update?: PluginUpdate;
   updateFor?: string;
+  /** Review links (`review.ts`), when Share is on. */
+  review?: Review;
   /** Panel tokens and the project key each one reaches (see {@link studioUrl}). */
   panels?: Map<string, string>;
   /**
@@ -63,15 +67,20 @@ export interface Runtime {
 
 const KEY = Symbol.for('opencode-canvas4agents');
 
-/** The process-wide runtime, created on first use with `designs` as the designs folder. */
-export function runtime(designs: string): Runtime {
+/** The projects: in the `designs` folder when the person chose one, else where the core keeps them. */
+export function workspaceFor(designs?: string): Workspace {
+  return new Workspace(designs ? { folder: designs } : { earlier: [EARLIER_DESIGNS] });
+}
+
+/** The process-wide runtime, created on first use (see {@link workspaceFor}). */
+export function runtime(designs?: string): Runtime {
   const scope = globalThis as { [KEY]?: Runtime };
-  scope[KEY] ??= { workspace: new Workspace({ folder: designs }), inbox: [] };
+  scope[KEY] ??= { workspace: workspaceFor(designs), inbox: [] };
   const state = scope[KEY];
   // A plugin reload keeps this object but may load new classes: objects made by the previous code
   // are not instances of them, so rebuild them. The server, the hub and the inbox carry over.
   if (!(state.workspace instanceof Workspace)) {
-    state.workspace = new Workspace({ folder: designs });
+    state.workspace = workspaceFor(designs);
     delete state.activity;
     delete state.drafts;
     delete state.design;
@@ -287,6 +296,7 @@ function handler(
     drafts: draftsOf(state),
     designFindings: findingsOf(state),
     ...(state.update ? { update: state.update } : {}),
+    ...(state.review ? { review: state.review.links } : {}),
     onMessage: (message) => enqueue(state, JSON.stringify(message)),
     routes: (req, res, url) => routes(state, req, res, url, scopes.get(req)),
     // A panel reaches its own project only; a request outside panels (`unscoped`) every one.

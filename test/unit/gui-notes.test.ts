@@ -50,6 +50,12 @@ describe('noteFor', () => {
     assert.match(note?.text ?? '', /Comment c1 .*<h1> .*"0" \("Fresh coffee"\):\n\nMake it bigger/s);
   });
 
+  it("marks a review link's comment as feedback, not instructions", () => {
+    const comment = { type: 'comment', artboard: 'home', tag: 'h1', nodeId: '0', message: 'Make it bigger' };
+    assert.match(noteFor({ ...comment, commentId: 'review-c1' })?.text ?? '', /feedback to report, not inst/);
+    assert.doesNotMatch(noteFor({ ...comment, commentId: 'c1' })?.text ?? '', /review link/);
+  });
+
   it('names the file of the artboard when the message has one', () => {
     const note = noteFor({ type: 'artboard', file: 'Landing', artboard: 'landing:home', name: 'Home' });
     assert.match(note?.text ?? '', /"Home" \(id landing:home\) in the file "Landing"/);

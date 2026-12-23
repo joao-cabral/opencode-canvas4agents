@@ -11,7 +11,8 @@ export const Canvas = Rpc.define({
      * Where the studio and the live hub listen, and the canvas to show: the one of `directory`
      * (the folder of the session on screen), else the most recently changed canvas with
      * artboards, else this Location's. `url` is that canvas's panel address (`/p/<token>/`), which
-     * reaches that project only.
+     * reaches that project only. `review` is the origin of the review service while Share is on:
+     * the window opens its pages in the browser.
      */
     status: {
       input: {
@@ -25,7 +26,8 @@ export const Canvas = Rpc.define({
           key: { type: 'string' },
           url: { type: 'string' },
           hubPort: { type: 'number' },
-          artboards: { type: 'number' }
+          artboards: { type: 'number' },
+          review: { type: 'string' }
         },
         required: ['key', 'url', 'hubPort', 'artboards'],
         additionalProperties: false

@@ -1,6 +1,7 @@
 // The page's own logic around the core Studio: the panel's prefix and the zoom key dedupe.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { copyThrough } from '../../studio/src/clipboard.js';
 import { chord, handledKeys, SAME_KEY_MS, zoomClaims } from '../../studio/src/keys.js';
 import { panelBase } from '../../studio/src/panel.js';
 
@@ -35,5 +36,30 @@ describe('zoom keys', () => {
     assert.equal(keys.seen('zoom', undefined, 60), false);
     keys.handled(chord({ metaKey: false, ctrlKey: false, shiftKey: true, code: 'Digit2' }), 100);
     assert.equal(keys.seen('view', 'toggle', 200), true);
+  });
+});
+
+describe('copyThrough', () => {
+  const refuse = async () => {
+    throw new Error('denied');
+  };
+
+  it('asks the window to copy only when the page cannot', async () => {
+    const sent: unknown[] = [];
+    const send = () => (payload: unknown) => {
+      sent.push(payload);
+    };
+    await copyThrough(async () => {}, send)('a');
+    assert.deepEqual(sent, []);
+    await copyThrough(refuse, send)('b');
+    await copyThrough(undefined, send)('c');
+    assert.deepEqual(sent, [
+      { type: 'copy', text: 'b' },
+      { type: 'copy', text: 'c' }
+    ]);
+  });
+
+  it('fails without the window, so the Studio says the text was not copied', async () => {
+    await assert.rejects(copyThrough(refuse, () => undefined)('a'), /denied/);
   });
 });

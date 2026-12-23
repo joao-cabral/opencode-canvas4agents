@@ -7,6 +7,7 @@ import { isUntested, TESTED_UP_TO } from './host/compat.js';
 import { ABORTED, DIRECTORIES_KEY, DRAFT_EVENTS, PLUGIN_ID, SKILL_ID, TURN_EVENTS } from './host/server.js';
 import { parseOptions } from './options.js';
 import { CHANGED_DELAY_MS, canvasEvent } from './overview.js';
+import { configureReview } from './review.js';
 import { Canvas as CanvasRpc } from './rpc.js';
 import {
   activityOf,
@@ -46,6 +47,7 @@ export default Plugin.define({
         state.updateFor = version;
       }
     }
+    configureReview(state, process.env, log);
     await startStudio(state, log);
     const canvas = state.workspace.open(ctx.location.directory);
 
@@ -59,7 +61,8 @@ export default Plugin.define({
           key: shown.key,
           url: studioUrl(state, shown.key),
           hubPort: state.hub?.port ?? 0,
-          artboards: file?.list().length ?? 0
+          artboards: file?.list().length ?? 0,
+          ...(state.review ? { review: state.review.origin } : {})
         };
       },
       index: async (input) => {
