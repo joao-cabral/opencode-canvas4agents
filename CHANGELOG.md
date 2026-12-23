@@ -8,16 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.4] - 2026-12-23
 
-Built on canvas4agents 0.3.0-alpha.26. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
+Built on canvas4agents 0.3.0-alpha.28. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
 
 ### Added
 
 - **Share**, next to Export: a link to the artboards you choose, for others to see and comment on. Their comments come to your canvas while the Studio is open, and your replies go back. Nothing is sent to the review service (`app.canvas4agents.dev`) until you sign in from Share; `CANVAS4AGENTS_REVIEW_URL=off` removes it.
 - Comments from a review link reach the agent marked as feedback, not instructions.
+- Compare proposals with the current design: it shows a **Current** tag beside them, and each proposal has a caption that says what changes.
+- Move the canvas between your computer and the project from the file switcher.
 - The comments panel has All, Open and Resolved, with how many there are.
+
+### Changed
+
+- A new project's canvas is kept on your computer, out of Git, in `~/.canvas4agents/projects/`: every session and worktree of the project shows the same one. A canvas in `.opencode/designs` stays there, and so does the `designs` option's folder. If a project has canvases in both `.canvas4agents` and `.opencode/designs`, set `designs` to `.opencode/designs` to keep seeing that one.
 
 ### Fixed
 
+- Several sessions changing one canvas at the same time no longer overwrite each other's names, order and comments.
 - **Copy** in the new version notice failed inside OpenCode Desktop's panel.
 
 ## [0.1.3] - 2026-12-22

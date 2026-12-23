@@ -2,8 +2,11 @@ import type { DesignCheckSetting } from './design/detector.js';
 
 /** The plugin's options, from its entry in opencode.json(c). */
 export interface Options {
-  /** Folder, relative to the session's folder, where boards are written. */
-  readonly designs: string;
+  /**
+   * Folder, relative to the session's folder, where the canvas is kept. Without it, the core's
+   * place: this computer's folder, or the project's when it has a canvas there already.
+   */
+  readonly designs?: string;
   /**
    * Proposals the agent makes for a new screen or a significant visual change: 2 (variations the
    * user picks from with "Keep this") or 1 (a single design).
@@ -18,8 +21,10 @@ export interface Options {
   readonly updateCheck: boolean;
 }
 
+/** Where the plugin kept every canvas before 0.1.4: one found there stays there. */
+export const EARLIER_DESIGNS = '.opencode/designs';
+
 export const DEFAULTS: Options = {
-  designs: '.opencode/designs',
   proposals: 2,
   designCheck: 'auto',
   updateCheck: true
@@ -36,11 +41,11 @@ export function parseOptions(raw: unknown): { options: Options; warnings: string
     warnings.push('options must be an object; using the defaults');
   }
 
-  let designs = DEFAULTS.designs;
+  let designs: string | undefined;
   if (input.designs !== undefined) {
     const value = input.designs;
     if (typeof value === 'string' && value.trim() !== '' && !isEscaping(value)) designs = value.trim();
-    else warnings.push(`designs must be a relative folder inside the project; using ${DEFAULTS.designs}`);
+    else warnings.push('designs must be a relative folder inside the project; using the default place');
   }
 
   let proposals = DEFAULTS.proposals;
@@ -67,9 +72,9 @@ export function parseOptions(raw: unknown): { options: Options; warnings: string
   }
 
   for (const key of Object.keys(input)) {
-    if (!(key in DEFAULTS)) warnings.push(`unknown option ${key} is ignored`);
+    if (key !== 'designs' && !(key in DEFAULTS)) warnings.push(`unknown option ${key} is ignored`);
   }
-  return { options: { designs, proposals, designCheck, updateCheck }, warnings };
+  return { options: { ...(designs ? { designs } : {}), proposals, designCheck, updateCheck }, warnings };
 }
 
 /** Absolute paths and paths that climb out of the project. */

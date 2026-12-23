@@ -60,6 +60,7 @@ export async function startHost(config: Record<string, unknown> = {}): Promise<H
       // Skills the user installed (~/.agents/skills, ~/.claude/skills) would win over the plugin's.
       HOME: root,
       USERPROFILE: root,
+      CANVAS4AGENTS_HOME: path.join(root, 'canvases'),
       XDG_CONFIG_HOME: path.join(root, 'config'),
       XDG_DATA_HOME: path.join(root, 'data'),
       XDG_STATE_HOME: path.join(root, 'state'),

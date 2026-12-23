@@ -48,17 +48,17 @@
     "lint-ci": "biome ci .",
     "prepack": "pnpm build",
     "studio": "tsx scripts/serve-studio.ts",
-    "test": "tsx --test --test-timeout=60000 test/unit/*.test.ts",
+    "test": "tsx --import ./test/home.ts --test --test-timeout=60000 test/unit/*.test.ts",
     "test:contract": "pnpm build && tsx --test --test-timeout=120000 --test-force-exit test/contract/*.test.ts",
     "test:package": "node scripts/check-package.mjs",
     "test-types": "tsc --noEmit && tsc --noEmit -p studio"
   },
   "dependencies": {
-    "@canvas4agents/mcp": "0.3.0-alpha.26",
-    "@canvas4agents/studio": "0.3.0-alpha.26",
-    "@canvas4agents/workspace": "0.3.0-alpha.26",
+    "@canvas4agents/mcp": "0.3.0-alpha.28",
+    "@canvas4agents/studio": "0.3.0-alpha.28",
+    "@canvas4agents/workspace": "0.3.0-alpha.28",
     "@opencode/plugin": "2.6.6",
-    "canvas4agents": "0.3.0-alpha.26"
+    "canvas4agents": "0.3.0-alpha.28"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
