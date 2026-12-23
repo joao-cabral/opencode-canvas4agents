@@ -17,6 +17,7 @@
 // panel's prefix), which shows the system's save dialog; In the project saves in the export
 // folder. A plain browser (`pnpm studio`) downloads them.
 import type { StudioHostAdapter, StudioInMessage, StudioOutMessage } from '@canvas4agents/studio';
+import { copyThrough } from './clipboard.js';
 import { designNote } from './design-message.js';
 import { chord, handledKeys, zoomClaims } from './keys.js';
 import { panelBase } from './panel.js';
@@ -158,6 +159,17 @@ export function openLinkFor(send: ((payload: unknown) => void) | undefined): Stu
     send({ type: 'link', url });
     return true;
   };
+}
+
+/** Makes the Studio's Copy buttons work in the panel ({@link copyThrough}). */
+export function patchClipboard(): void {
+  const clipboard: Clipboard | undefined = navigator.clipboard;
+  if (!clipboard) return;
+  const writeText = copyThrough(clipboard.writeText.bind(clipboard), () => {
+    const host = bridge();
+    return host && ((payload) => host.postMessage(payload));
+  });
+  Object.defineProperty(clipboard, 'writeText', { configurable: true, value: writeText });
 }
 
 /** Keeps the shell's address on the project shown, so a reload of the embed shows it again. */

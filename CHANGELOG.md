@@ -16,6 +16,10 @@ Built on canvas4agents 0.3.0-alpha.26. OpenCode Desktop asks you to approve the 
 - Comments from a review link reach the agent marked as feedback, not instructions.
 - The comments panel has All, Open and Resolved, with how many there are.
 
+### Fixed
+
+- **Copy** in the new version notice failed inside OpenCode Desktop's panel.
+
 ## [0.1.3] - 2026-12-22
 
 Built on canvas4agents 0.3.0-alpha.24. OpenCode Desktop asks you to approve the plugin again, since its window part changed.

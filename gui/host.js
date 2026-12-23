@@ -211,3 +211,14 @@ exports.linkOf = (message, review) => {
     ? url
     : ""
 }
+
+/**
+ * The text a `copy` message asks to put on the clipboard, or "". The web view refuses the page's
+ * `navigator.clipboard.writeText` (observed in OpenCode Desktop 2.6.7), so the window copies the
+ * Studio's links and commands.
+ */
+exports.COPY_LIMIT = 4000
+exports.copyOf = (message) => {
+  const text = message && typeof message.text === "string" ? message.text : ""
+  return text.length <= exports.COPY_LIMIT ? text : ""
+}

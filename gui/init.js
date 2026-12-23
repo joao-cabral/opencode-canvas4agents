@@ -225,6 +225,11 @@ module.exports = plugin.defineWindow((ctx) => {
       Embeds.PostMessage(state.embed, { type: "pong", at: Date.now() })
       return
     }
+    if (message.type === "copy") {
+      const text = host.copyOf(message)
+      if (text) System.CopyText(text)
+      return
+    }
     if (message.type === "link") {
       task.spawn(() => openLink(message))
       return
