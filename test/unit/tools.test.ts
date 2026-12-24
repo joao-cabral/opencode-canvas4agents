@@ -236,10 +236,49 @@ describe('canvas tools without the studio', () => {
     assert.match(applied.designCheck.join('\n'), /Small text/);
   });
 
+  it("add the core's own rules to the detector's, and run neither when the check is off", async () => {
+    const input = { file: 'Checks', artboards: [{ name: 'Emoji', html: '<button>🚀 tiny</button>' }] };
+    const text = await run('canvas_create', input);
+    assert.match(text, /emoji-icon/);
+    assert.match(text, /small-text/);
+    design.configure('off');
+    try {
+      assert.doesNotMatch(await run('canvas_create', input), /Design check/);
+      assert.equal((await run('canvas_design_context')).designCheck, 'off');
+    } finally {
+      design.configure('/fake/detect');
+    }
+  });
+
+  it('keep the versions of a screen together and say which are behind', async () => {
+    await run('canvas_create', {
+      file: 'Phone',
+      screen: 'Home',
+      artboards: [
+        { name: 'Home iOS', platform: 'ios', width: 393, html: '<h1>Home</h1>' },
+        { name: 'Home Android', platform: 'android', width: 412, html: '<h1>Home</h1>' }
+      ]
+    });
+    const change = async (id: string, extra: object = {}) =>
+      run('canvas_apply', {
+        id: `phone:${id}`,
+        baseVersion: (await project.file('phone')?.read(id))?.version,
+        operations: [{ op: 'setHtml', selector: 'h1', content: 'Today' }],
+        ...extra
+      });
+    assert.match((await change('home-ios')).screen, /Still behind.*Android \(phone:home-android\)/);
+    assert.equal((await change('home-android', { synced: true })).screen, undefined);
+    const listed = (await run('canvas_list', { file: 'Phone' })).files[0].artboards;
+    assert.deepEqual(
+      listed.map((artboard: { screenState?: string }) => artboard.screenState),
+      ['up to date', 'up to date']
+    );
+  });
+
   it('return the brief with the design skills found and the state of the check', async () => {
     const none = await run('canvas_design_context');
     assert.equal(none.design, null);
-    assert.equal(none.designCheck, 'on (/fake/detect)');
+    assert.equal(none.designCheck, 'on (built-in rules and /fake/detect)');
     assert.deepEqual(Object.keys(none.skills).sort(), ['craft', 'impeccable']);
     await writeFile(path.join(root, 'DESIGN.md'), '# DESIGN.md\n\n## Colors\nTeal.\n');
     const brief = await run('canvas_design_context');
