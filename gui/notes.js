@@ -37,9 +37,11 @@ function noteFor(message) {
   const file = str(message.file, 200)
   const where = `artboard "${name}" (id ${artboard})${file ? ` in the file "${file}"` : ""} of the canvas4agents canvas`
   if (message.type === "artboard") {
+    // What the Studio asks for with the artboard, such as updating the versions of a screen.
+    const instruction = str(message.instruction).trim()
     return {
       title: `Artboard ${name}`,
-      text: `The user points at ${where}. Read it with canvas_describe or canvas_read before changing it.`,
+      text: `${instruction ? `${instruction}\n\n` : ""}The user points at ${where}. Read it with canvas_describe or canvas_read before changing it.`,
     }
   }
   if (message.type === "element" && message.nodeId !== undefined && message.tag) {

@@ -13,8 +13,8 @@ export interface Options {
    */
   readonly proposals: 1 | 2;
   /**
-   * The design check after canvas_create and canvas_apply: `auto` runs Impeccable's detector when
-   * it is installed, `off` never runs it, a path names the detector to run.
+   * The design check after canvas_create and canvas_apply: `auto` runs the core's own rules, and
+   * Impeccable's detector when it is installed; `off` runs neither; a path names the detector.
    */
   readonly designCheck: DesignCheckSetting;
   /** Whether to ask npm, once a day, for a newer version of the plugin. */

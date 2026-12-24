@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-23
+
+Built on canvas4agents 0.3.0-alpha.29. OpenCode Desktop asks you to approve the plugin again, since its window part changed.
+
+### Added
+
+- A screen for several platforms: its iOS, Android, Web, macOS, Windows and Linux versions share one frame, each in its device, and move together. When one changes, the frame says which are behind; **Update** adds a note to your message asking the agent to bring them up to date, or says they are fine as they are. **Show devices** in the zoom menu turns the devices off.
+- See a design at other widths: the ruler in the bottom toolbar (**R**) has an edge to drag, with a mark where the layout changes, and **Side by side** shows four widths at once. Nothing here changes the design.
+- Preview goes to the previous and next artboard, with buttons or the arrow keys, and works without a selection.
+- A built-in design check, with nothing to install: it warns the agent about corners that do not follow the box around them, emoji as icons, colored glows, placeholder content and stock phrases. Impeccable's findings are listed with these when it is installed.
+
+### Changed
+
+- Text, Button, Image and Section left the bottom toolbar: insert them from **Components**.
+- `designCheck: "off"` turns off the built-in check too.
+- The `canvas4agents-design` skill says how to keep a screen from looking like a template.
+
+### Fixed
+
+- Preview cut pages whose `body` or `html` has `overflow: hidden` at the window.
+
 ## [0.1.4] - 2026-12-23
 
 Built on canvas4agents 0.3.0-alpha.28. OpenCode Desktop asks you to approve the plugin again, since its window part changed.

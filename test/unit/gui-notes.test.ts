@@ -20,6 +20,13 @@ describe('noteFor', () => {
     assert.match(note?.text ?? '', /"Pricing · Bold" \(id pricing-bold\)/);
   });
 
+  it('leads with what the Studio asks for, such as updating the versions of a screen', () => {
+    const instruction =
+      'Bring this version of the screen up to date with the iOS (main:home) one, which changed: Android (main:home-android).';
+    const note = noteFor({ type: 'artboard', artboard: 'main:home-android', name: 'Home', instruction });
+    assert.ok(note?.text.startsWith(`${instruction}\n\nThe user points at artboard "Home"`));
+  });
+
   it('turns a selected element into a note with its nodeId, selector and capped HTML', () => {
     const note = noteFor({
       type: 'element',

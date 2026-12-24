@@ -21,9 +21,9 @@ export const EDITOR_NAME = 'the Studio panel';
 export const BRIEF_SETUP =
   'the craft-setup skill, or impeccable init and impeccable document, when installed';
 
-/** The design check after writes (`design/detector.ts`). */
+/** The design check after writes: the core's own rules and Impeccable's (`design/detector.ts`). */
 const CHECK =
-  "When Impeccable's detector is installed, the result lists design-check findings (contrast, text size, anti-patterns) for the HTML just written: fix them with canvas_apply.";
+  "The result lists design-check findings for the HTML just written (nested corners, emoji as icons, colored glows, placeholder content and stock phrases; contrast, text size and anti-patterns when Impeccable's detector is installed): fix them with canvas_apply, unless the brief or the user wants it so.";
 
 /** What the plugin adds to the core's descriptions. */
 export const NOTES: Partial<Record<CanvasToolName, string>> = {
@@ -60,7 +60,9 @@ function projectFor(deps: ToolDeps): ToolProject {
         extra: {
           skills: check.tools(project.directory),
           designCheck:
-            check.setting === 'off' ? 'off' : detector ? `on (${detector})` : 'Impeccable not found'
+            check.setting === 'off'
+              ? 'off'
+              : `on (built-in rules${detector ? ` and ${detector}` : '; Impeccable not found'})`
         }
       };
     }
@@ -97,6 +99,8 @@ export function canvasTools(deps: ToolDeps, project: ToolProject, sessionID?: st
     designFindings: findingsOf(state),
     options: {
       proposals: deps.options?.proposals ?? 2,
+      // `designCheck: "off"` turns off the core's rules too, not only the detector.
+      builtInCheck: designOf(state).setting !== 'off',
       editorName: EDITOR_NAME,
       editorLink: 'none',
       briefSetup: BRIEF_SETUP,

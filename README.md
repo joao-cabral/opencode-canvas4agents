@@ -10,7 +10,7 @@ Website: https://canvas4agents.dev/opencode/
 
 ## Install
 
-The current version is 0.1.4 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.5 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -69,6 +69,16 @@ A project can hold several canvas files, such as "Landing", "Dashboard" and "Onb
 
 When the agent designs a new screen or makes a significant visual change, it makes two proposals in one group, "Proposal A" and "Proposal B", that differ in layout, hierarchy or style. A caption under each says what changes (double-click to edit it), and the design they start from shows a **Current** tag beside them. Each proposal's header (and the page view's header) has **Keep this**: after a confirmation it deletes the other proposals of the group and adds a note to your message saying which one you kept, so the agent continues from it. **Undo** in the status line at the bottom left puts the deleted proposals back; the last 20 removals are kept in `.opencode/designs/.trash/`. Set the `proposals` option to `1` for a single design unless you ask for options.
 
+### A screen on several platforms
+
+Ask for a screen on iOS, Android, Web, macOS, Windows or Linux. Its versions share one frame with the screen's name, each drawn in its device, and move together. The device is only on the canvas: the HTML, captures and exports stay as they are, and **Show devices** in the zoom menu turns it off.
+
+When one version changes, by hand or by the agent, the frame says how many are behind and a dot marks each. **Update** has **Ask the agent to update it**, which adds a note to your message (nothing happens until you send it), and **They are fine as they are**. **Keep this** on a proposal for one platform never deletes the other platforms' versions.
+
+### Preview and other widths
+
+Preview opens the selected artboard, or the first one; its buttons or the arrow keys go to the previous and next. The ruler in the bottom toolbar (**R**) opens the artboard with an edge to drag: the page follows, with its width in px and a mark where its layout changes. **Side by side** shows four widths at once. Nothing here changes the design. The marks come from the `@media` rules in the page's own `<style>`, not from container queries or linked style sheets.
+
 ### Project components
 
 Your project's own components can live on the canvas too, in a canvas file named **Components**: ask the agent to "build the Components file from our code". It reads your tokens (CSS variables, Tailwind theme) and components and draws each one with its variants and states, every one marked with `data-component="Button"` (a name starting with an uppercase letter) and `data-variant="primary"`. You can edit them there or add your own by hand: any element marked that way on the Components file counts.
@@ -88,11 +98,11 @@ The plugin adds a skill of its own to OpenCode, **canvas4agents-design**, with n
 
 **Design menu.** Each artboard's header (and the page view's) has **Design**: Polish, Critique, Audit, Bolder or Quieter adds a note to your message asking the agent for that pass on the artboard, as `/impeccable <command>` when Impeccable is installed and as a plain request otherwise.
 
-**Design check.** When Impeccable is installed, every `canvas_create` and `canvas_apply` runs its detector (`impeccable detect --json`, at most 3 seconds) on the HTML just written, and the tool result lists what it found (low contrast, undersized text, cramped padding, overused fonts…), one line per rule with its count and the element of the first, so the agent fixes it. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several; a finding about the whole page, such as an overused font, reads "whole artboard") and to ask the agent to fix them: **Fix** adds a note listing them as the tool result does, one line per rule, at most eight rules. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
+**Design check.** Every `canvas_create` and `canvas_apply` checks the HTML just written, with nothing to install: corners that do not follow the rounded box around them (measured while the Studio is open), emoji as icons, colored glows, placeholder content and stock phrases. When Impeccable is installed, its detector runs too (`impeccable detect --json`, at most 3 seconds) and adds low contrast, undersized text, cramped padding, overused fonts and more. The tool result lists what they found, one line per rule with its count and the element of the first, so the agent fixes it. These are warnings: your brief wins. The artboard's header shows the count of the latest findings; click it to see every one (a finding selects its element, or the one around it when the detector's line holds several; a finding about the whole page, such as an overused font, reads "whole artboard") and to ask the agent to fix them: **Fix** adds a note listing them as the tool result does, one line per rule, at most eight rules. The plugin looks for the detector in the `designCheck` option, then `~/.agents/skills/impeccable/scripts/impeccable`, then `impeccable` on your PATH; it never installs or downloads anything, and a failing detector never fails a tool.
 
 ### Drafting with components
 
-Sketch a page yourself and hand it to the agent. The **Components** button (four shapes) at the end of the bottom toolbar, or the **I** key, opens the Insert panel: structure (section, box, row, column, grids, spacer), text, form fields and buttons, content (card, image, avatar, icon, badge, table, item list, video), page blocks (navbar, hero, features, pricing, testimonials, FAQ, call to action, footer) and free shapes (rectangle, circle, line, arrow, sticky note). The chips under the search show one section at a time (All, Project, Structure, Text, Form, Content, Page blocks, Shapes; arrow keys move between them), and the search works within the section. The search is not focused when the panel opens, so canvas keys keep working; click it, press **/**, or just start typing to search. Esc closes the panel. Click a component and click where it goes on an artboard (Shift + click places more, Esc cancels), or drag it there. The toolbar keeps the most used: text, button, image and section.
+Sketch a page yourself and hand it to the agent. The **Components** button (four shapes) at the end of the bottom toolbar, or the **I** key, opens the Insert panel: structure (section, box, row, column, grids, spacer), text, form fields and buttons, content (card, image, avatar, icon, badge, table, item list, video), page blocks (navbar, hero, features, pricing, testimonials, FAQ, call to action, footer) and free shapes (rectangle, circle, line, arrow, sticky note). The chips under the search show one section at a time (All, Project, Structure, Text, Form, Content, Page blocks, Shapes; arrow keys move between them), and the search works within the section. The search is not focused when the panel opens, so canvas keys keep working; click it, press **/**, or just start typing to search. Esc closes the panel. Click a component and click where it goes on an artboard (Shift + click places more, Esc cancels), or drag it there. Text, button, image and section are here too, no longer in the bottom toolbar.
 
 Components take the artboard's font and text color, and its `--primary` or `--accent` color when the page has one, so they read on light and dark pages. Shapes sit in the flow; Alt + drag moves one freely. Each component is marked with a lowercase `data-component` (`hero`, `pricing`, `sticky-note`…), unlike project components, so the agent reads your draft as a wireframe to build on: ask it to "design this draft", and write instructions on sticky notes.
 
@@ -145,7 +155,7 @@ You can edit the files with any editor; the Studio picks up the change. A canvas
 
 | Tool                    | What it does                                                                                                      |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `canvas_create`         | Creates one artboard, or a group of 2 to 4 variations, at a place in the layout                                   |
+| `canvas_create`         | Creates one artboard, 2 to 4 variations or a screen's platform versions, at a place in the layout                 |
 | `canvas_list`           | Lists the canvas files and their artboards                                                                        |
 | `canvas_read`           | Returns an artboard's current HTML and version                                                                    |
 | `canvas_describe`       | Returns a short outline with element ids, or without an id the file's layout                                      |
@@ -177,12 +187,12 @@ Every tool takes an optional `file` (a canvas file's name); `canvas_create` make
 }
 ```
 
-| Option        | Default  | Description                                                                                                                                |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `designs`     | none     | Folder, relative to the project, where the canvas is always kept, such as `".opencode/designs"`. Without it, see [Files](#files)           |
-| `proposals`   | `2`      | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                               |
-| `designCheck` | `"auto"` | The design check after the agent writes an artboard: `"auto"` (when Impeccable is installed), `"off"`, or an absolute path to the detector |
-| `updateCheck` | `true`   | Ask npm once a day whether there is a newer version of the plugin (see [Updating](#updating))                                              |
+| Option        | Default  | Description                                                                                                                                                           |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `designs`     | none     | Folder, relative to the project, where the canvas is always kept, such as `".opencode/designs"`. Without it, see [Files](#files)                                      |
+| `proposals`   | `2`      | Proposals the agent makes for a new screen or a big visual change: `2` (you keep one) or `1`                                                                          |
+| `designCheck` | `"auto"` | The design check after the agent writes an artboard: `"auto"` (built-in rules, and Impeccable when installed), `"off"` (neither), or an absolute path to the detector |
+| `updateCheck` | `true`   | Ask npm once a day whether there is a newer version of the plugin (see [Updating](#updating))                                                                         |
 
 An invalid option falls back to its default with a warning in the log.
 
