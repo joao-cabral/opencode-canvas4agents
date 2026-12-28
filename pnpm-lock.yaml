@@ -9,20 +9,20 @@ importers:
   .:
     dependencies:
       '@canvas4agents/mcp':
-        specifier: 0.3.0-alpha.29
-        version: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.0-alpha.30
+        version: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@canvas4agents/studio':
-        specifier: 0.3.0-alpha.29
-        version: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.0-alpha.30
+        version: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@canvas4agents/workspace':
-        specifier: 0.3.0-alpha.29
-        version: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.0-alpha.30
+        version: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@opencode/plugin':
         specifier: 2.6.6
         version: 2.6.6(redis@6.4.0)
       canvas4agents:
-        specifier: 0.3.0-alpha.29
-        version: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.0-alpha.30
+        version: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.9
@@ -229,13 +229,13 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@canvas4agents/mcp@0.3.0-alpha.29':
-    resolution: {integrity: sha512-BL4swcZ5nl/aKzcSqj0A1nSAp5pnKpXXNtrOzLy4bOLnUNEMJRdUHiv8IZlx7UmfU0bNYkpN0CiyE0bPi5wFag==}
+  '@canvas4agents/mcp@0.3.0-alpha.30':
+    resolution: {integrity: sha512-rFU2QMGyg8R0Swq0TxGlHA/4YJO8wW2m637oTsjPd3JqrPPq3EJ8CZIE5gVglTQ4oOhpdxHK7QAzukRNEgbyww==}
     engines: {node: '>=22'}
     hasBin: true
 
-  '@canvas4agents/studio@0.3.0-alpha.29':
-    resolution: {integrity: sha512-zQiovvNOKLbelgwaGY+kcqBE8cBDJCc4/5bM7clWiJFhps+LioADINV2sHxeaGELW6mAksBotF3eF9N0VxV2ng==}
+  '@canvas4agents/studio@0.3.0-alpha.30':
+    resolution: {integrity: sha512-K/FLwFT0fCS98zVnuMNJhUv14ESLs5ZuVex9ozmufFBjvKnWbwnUStzTZUfgchgblwMqrgUhpx1ov8UaFZq5Gw==}
     engines: {node: '>=22'}
     peerDependencies:
       react: '>=19'
@@ -246,8 +246,8 @@ packages:
       react-dom:
         optional: true
 
-  '@canvas4agents/workspace@0.3.0-alpha.29':
-    resolution: {integrity: sha512-5Fr2Y+5MqGJNM5louVtFBrkPI+Nedk8dkNcDZGSDQpv6Ba8FDVKzrHmDeuoPl8umObyjVMNk8rBk59TZa0jPFQ==}
+  '@canvas4agents/workspace@0.3.0-alpha.30':
+    resolution: {integrity: sha512-psAz/QCEYpBx1g5Hy5/E2TAE66n5RHfmVNzjFgNMDK1LawQduBruy1GEfJeGQNiEtL4DpuJPQ3u/RGtJfQadNg==}
     engines: {node: '>=22'}
 
   '@effect/platform-node-shared@4.1.0':
@@ -1006,8 +1006,8 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  canvas4agents@0.3.0-alpha.29:
-    resolution: {integrity: sha512-dc3OBPTBGFox/2kLA4lXEVBs4REQJ6EKviyKMC1k20YTcHIaALaNKUP2/vem2azlZpMM7R2SIvQNWIsMmZFZXw==}
+  canvas4agents@0.3.0-alpha.30:
+    resolution: {integrity: sha512-9k4YaVBHJMd3VRujPBSKBrz59E0BL7dppdHoMLg8Vt6UXZWW56HZ+fmVBL8qMCAIgDPmLcROaYHTbIpTkdaBXA==}
     engines: {node: '>=22'}
     peerDependencies:
       react: '>=19'
@@ -2261,12 +2261,12 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
 
-  '@canvas4agents/mcp@0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@canvas4agents/mcp@0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@canvas4agents/studio': 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@canvas4agents/workspace': 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@canvas4agents/studio': 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@canvas4agents/workspace': 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      canvas4agents: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      canvas4agents: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ws: 8.23.3
       zod: 4.6.7
     transitivePeerDependencies:
@@ -2277,17 +2277,17 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@canvas4agents/studio@0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@canvas4agents/studio@0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@canvas4agents/workspace': 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      canvas4agents: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@canvas4agents/workspace': 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      canvas4agents: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@canvas4agents/workspace@0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@canvas4agents/workspace@0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      canvas4agents: 0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      canvas4agents: 0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - react
       - react-dom
@@ -2968,7 +2968,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.0
 
-  canvas4agents@0.3.0-alpha.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  canvas4agents@0.3.0-alpha.30(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       css-select: 7.0.0
       domhandler: 6.0.1

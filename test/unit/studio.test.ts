@@ -108,6 +108,23 @@ describe('studio server', () => {
     assert.equal(studioUrl(state), state.url);
   });
 
+  it("keeps the artboards' images in the person's folder, for the panel's project only", async () => {
+    const still = `stills/${'a'.repeat(64)}`;
+    const route = api(`/api/canvases/${canvas.key}/${still}`);
+    const body = Buffer.from('\x89PNG\r\n\x1a\nimage', 'latin1');
+    const put = { body, origin: own(), type: 'image/png' };
+    assert.equal((await call('GET', route)).status, 404);
+    assert.equal((await call('PUT', `${route}?page=800&height=900`, put)).status, 204);
+    const kept = await call('GET', route);
+    assert.equal(kept.status, 200);
+    assert.equal(kept.headers['content-type'], 'image/png');
+    assert.equal(kept.headers['x-height'], '900');
+    const folder = path.join(process.env.CANVAS4AGENTS_HOME ?? '', 'cache', 'stills');
+    assert.deepEqual(await readdir(folder), [`${'a'.repeat(64)}.still`]);
+    const other = await state.workspace.open(path.join(root, 'stills-other')).recent();
+    assert.equal((await call('GET', api(`/api/canvases/${other.key}/${still}`))).status, 403);
+  });
+
   it("shows the session folder's canvas, else the one with artboards that changed last", async () => {
     const fallback = state.workspace.open(path.join(root, 'fallback'));
     const folder = path.join(root, 'session');
