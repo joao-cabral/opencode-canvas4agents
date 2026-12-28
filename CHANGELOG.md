@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-28
+
+Built on canvas4agents 0.3.0-alpha.30. OpenCode Desktop asks you to approve the plugin again, since its window part changed (its version).
+
+### Added
+
+- A canvas opened again shows its pages at once: the Studio keeps their images on your computer, in `~/.canvas4agents/cache/stills/` (256 MB at most, 30 days unused), never in the project.
+
+### Changed
+
+- Pages stay sharp at any zoom, once the zoom stops.
+- Panning and zooming cost less than half per frame with many artboards.
+
+### Fixed
+
+- Pages showed blank when zoomed out, and flashed white between their image and the live page.
+- Zoomed out, a page showed grey boxes for its photos and a fallback font for its web fonts. A photo from a site that does not allow it (CORS) stays grey.
+- An artboard with linked style sheets moved the whole canvas while it loaded.
+
 ## [0.1.5] - 2026-12-23
 
 Built on canvas4agents 0.3.0-alpha.29. OpenCode Desktop asks you to approve the plugin again, since its window part changed.

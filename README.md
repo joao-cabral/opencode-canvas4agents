@@ -10,7 +10,7 @@ Website: https://canvas4agents.dev/opencode/
 
 ## Install
 
-The current version is 0.1.5 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
+The current version is 0.1.6 ([changelog](https://github.com/joao-cabral/opencode-canvas4agents/blob/main/CHANGELOG.md)). Add the plugin to the `plugins` list of your global OpenCode config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME/opencode` when that is set). OpenCode Desktop loads plugin panels only from the global config.
 
 ```jsonc
 {
@@ -148,6 +148,8 @@ The canvas folder has:
 - `files.json`: the canvas files (names and order) and the one the Studio showed last.
 - `files/<file>/`: one folder per canvas file, holding `<artboard>.html` (one self-contained HTML document per artboard), `canvas.json` (names, groups, order, widths, rows and columns) and `comments.json` (the comments).
 - `.trash/`: the proposals **Keep this** removed, for **Undo** (the last 20).
+
+The Studio also keeps an image of each page it drew in `~/.canvas4agents/cache/stills/`, never in the project, so a canvas you open again shows its pages at once. It takes 256 MB at most, and images not used for 30 days go. You can delete the folder at any time: the Studio draws them again.
 
 You can edit the files with any editor; the Studio picks up the change. A canvas made by an earlier version (artboards directly in `.opencode/designs/`, and boards of the `<board>/<variation>.html` layout) moves into the file "Main" the first time it is opened, with its groups, widths and comments; boards of the old layout show up as groups.
 
